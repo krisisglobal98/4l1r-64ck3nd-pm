@@ -303,6 +303,7 @@ var Numberings = []struct{ DocType, Name, Module, Pattern, Reset, Scope string }
 	{"FF.VB", "Vendor Bill Freight Forwarding", "freight-forwarding", "VB/{SEQ:4}/{MM}/{YY}", "monthly", "global"},
 	{"FF.RCV", "Penerimaan Pembayaran Freight Forwarding", "freight-forwarding", "RCV/{SEQ:4}/{MM}/{YY}", "monthly", "global"},
 	{"FF.PAY", "Pembayaran Vendor Freight Forwarding", "freight-forwarding", "PAY/{SEQ:4}/{MM}/{YY}", "monthly", "global"},
+	{"FF.DRF", "Refund Deposit Customer Freight Forwarding", "freight-forwarding", "DRF/{SEQ:4}/{MM}/{YY}", "monthly", "global"},
 	{"MR.BOOK", "Booking Ruang Rapat", "meeting-room", "BKR/{SEQ:4}/{MM}/{YY}", "monthly", "global"},
 	// e-Arsip: one counter per classification and year (Klasifikasi Arsip may point a branch to another format).
 	{"ARS", "Nomor Arsip", "e-archive", "ARS/{KLAS}/{YYYY}/{SEQ:5}", "yearly", "class"},
