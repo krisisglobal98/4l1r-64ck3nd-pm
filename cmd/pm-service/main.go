@@ -14,6 +14,7 @@ import (
 	"alir.local/pm-service/internal/agendatype"
 	"alir.local/pm-service/internal/approvalrule"
 	"alir.local/pm-service/internal/archiveclass"
+	"alir.local/pm-service/internal/archivesource"
 	"alir.local/pm-service/internal/bank"
 	"alir.local/pm-service/internal/building"
 	"alir.local/pm-service/internal/calendargroup"
@@ -158,6 +159,9 @@ func run() error {
 	master.Routes(mux, "/pm/masters/protection-categories", protection.New(db))
 	master.Routes(mux, "/pm/masters/archive-classes", archiveclass.New(db))
 	archiveclass.ReadRoutes(mux, db)
+	master.Routes(mux, "/pm/masters/archive-sources", archivesource.NewSources(db))
+	master.Routes(mux, "/pm/masters/archive-source-maps", archivesource.NewMaps(db))
+	archivesource.ReadRoutes(mux, db)
 	master.Routes(mux, "/pm/masters/calendar-groups", calendargroup.New(db))
 	// Sumber Kalender (global): the modules whose feeds the calendar shows (Meeting Room, later Cuti, Proyek, Sales).
 	master.Routes(mux, "/pm/masters/calendar-sources", calendarsource.New(db))

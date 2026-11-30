@@ -27,7 +27,10 @@ module reports, legal basis), Tingkat Kerahasiaan (`/pm/masters/security-levels`
 seeded Biasa…Sangat Rahasia), Kategori Perlindungan (`/pm/masters/protection-categories`: holder roles; seeded Personalia,
 Keuangan, Legal) and Klasifikasi Arsip (`/pm/masters/archive-classes`: tree with the typed class code, KU.03.01; schedule,
 level, category and number format apply down the tree), with what applies to each class read by every signed-in user at
-`GET /pm/archive-classes[/{code}]`; number format `ARS` = `ARS/{KLAS}/{YYYY}/{SEQ:5}` counted per class (scope `class`).
+`GET /pm/archive-classes[/{code}]`; number format `ARS` = `ARS/{KLAS}/{YYYY}/{SEQ:5}` counted per class (scope `class`). For Serah Arsip: Sumber Arsip
+(`/pm/masters/archive-sources`: the module's key at e-Arsip and the link back to its transaction) and Peta Klasifikasi
+Sumber (`/pm/masters/archive-source-maps`: per source and document type the class, a stricter level, declared at once
+or not); e-Arsip reads a registered source with `GET /pm/archive-sources/{key}` (any signed-in user).
 The other masters still come from the frontend's sample data until they move here.
 
 ```bash

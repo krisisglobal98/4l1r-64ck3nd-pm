@@ -52,9 +52,14 @@ type user struct {
 var usage = map[string][]user{
 	"archive_class": {
 		{"klasifikasi di bawahnya", `SELECT count(*) FROM pm.archive_class WHERE parent_id = $1 AND NOT is_deleted`},
+		{"peta klasifikasi sumber", `SELECT count(*) FROM pm.archive_source_map WHERE archive_class_id = $1 AND NOT is_deleted`},
 	},
+	"archive_source": {{"peta klasifikasi sumber", `SELECT count(*) FROM pm.archive_source_map WHERE archive_source_id = $1 AND NOT is_deleted`}},
 	"retention_schedule":  {{"klasifikasi arsip", `SELECT count(*) FROM pm.archive_class WHERE retention_schedule_id = $1 AND NOT is_deleted`}},
-	"security_level":      {{"klasifikasi arsip", `SELECT count(*) FROM pm.archive_class WHERE security_level_id = $1 AND NOT is_deleted`}},
+	"security_level": {
+		{"klasifikasi arsip", `SELECT count(*) FROM pm.archive_class WHERE security_level_id = $1 AND NOT is_deleted`},
+		{"peta klasifikasi sumber", `SELECT count(*) FROM pm.archive_source_map WHERE security_level_id = $1 AND NOT is_deleted`},
+	},
 	"protection_category": {{"klasifikasi arsip", `SELECT count(*) FROM pm.archive_class WHERE protection_category_id = $1 AND NOT is_deleted`}},
 	"account": {
 		{"akun di bawahnya", `SELECT count(*) FROM pm.account WHERE parent_id = $1 AND NOT is_deleted`},

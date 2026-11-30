@@ -126,7 +126,7 @@ func reset() {
 		`UPDATE pm.agenda_type SET is_active = true, is_deleted = false, deleted_at = NULL, deleted_by = NULL, valid_from = NULL, valid_to = NULL,
 		   updated_at = NULL, updated_by = NULL, version = 1`,
 		// e-Arsip: classes and schedules go; the seeded security levels and protection categories of the migrated tenant stay.
-		`UPDATE pm.archive_class SET parent_id = NULL`, `DELETE FROM pm.archive_class`, `DELETE FROM pm.retention_schedule`,
+		`DELETE FROM pm.archive_source_map`, `DELETE FROM pm.archive_source`, `UPDATE pm.archive_class SET parent_id = NULL`, `DELETE FROM pm.archive_class`, `DELETE FROM pm.retention_schedule`,
 		`DELETE FROM pm.security_level WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
 		`DELETE FROM pm.protection_category WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
 		`UPDATE pm.security_level SET is_active = true, is_deleted = false, deleted_at = NULL, deleted_by = NULL, updated_at = NULL, updated_by = NULL, version = 1`,
@@ -147,7 +147,7 @@ func reset() {
 		// Tenants other than the migrated one (the isolation suite) leave nothing behind.
 		`DELETE FROM pm.org_level WHERE tenant_id <> '` + tenantA + `'`, `DELETE FROM pm.unit_type WHERE tenant_id <> '` + tenantA + `'`,
 		`DELETE FROM pm.code_prefix WHERE tenant_id <> '` + tenantA + `'`,
-		`UPDATE pm.code_prefix SET last_number = 0, is_active = true WHERE code IN ('org_level', 'unit_type', 'org_unit', 'grade', 'jabatan', 'position', 'approval_rule', 'delegation', 'custom_flow', 'employment_status', 'education_level', 'work_shift', 'bank', 'employee', 'city', 'payment_term', 'tax_type', 'business_partner', 'sales_person', 'location', 'commodity', 'exchange_rate', 'charge_code', 'company_bank_account', 'building', 'room_amenity', 'meeting_room', 'holiday', 'calendar_group', 'retention_schedule', 'archive_class')`,
+		`UPDATE pm.code_prefix SET last_number = 0, is_active = true WHERE code IN ('org_level', 'unit_type', 'org_unit', 'grade', 'jabatan', 'position', 'approval_rule', 'delegation', 'custom_flow', 'employment_status', 'education_level', 'work_shift', 'bank', 'employee', 'city', 'payment_term', 'tax_type', 'business_partner', 'sales_person', 'location', 'commodity', 'exchange_rate', 'charge_code', 'company_bank_account', 'building', 'room_amenity', 'meeting_room', 'holiday', 'calendar_group', 'retention_schedule', 'archive_class', 'archive_source', 'archive_source_map')`,
 		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.security_level c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'security_level'`,
 		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.protection_category c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'protection_category'`,
 		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.work_calendar c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'work_calendar'`,
