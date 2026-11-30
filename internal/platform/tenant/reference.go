@@ -296,14 +296,16 @@ func seedDocuments(ctx context.Context, db *database.DB) error {
 
 // Numberings are the standard number patterns a tenant starts with (Format Penomoran Dokumen), valid from 2026-01-01;
 // the owning service keeps the counter.
-var Numberings = []struct{ DocType, Name, Module, Pattern, Reset string }{
-	{"FF.JOB", "Job Freight Forwarding", "freight-forwarding", "{SEQ:4}/{MM}/{YY}", "monthly"},
-	{"FF.INV", "Invoice Freight Forwarding", "freight-forwarding", "INV/{SEQ:4}/{MM}/{YY}", "monthly"},
-	{"FF.RMB", "Invoice Reimbursement Freight Forwarding", "freight-forwarding", "RMB/{SEQ:4}/{MM}/{YY}", "monthly"},
-	{"FF.VB", "Vendor Bill Freight Forwarding", "freight-forwarding", "VB/{SEQ:4}/{MM}/{YY}", "monthly"},
-	{"FF.RCV", "Penerimaan Pembayaran Freight Forwarding", "freight-forwarding", "RCV/{SEQ:4}/{MM}/{YY}", "monthly"},
-	{"FF.PAY", "Pembayaran Vendor Freight Forwarding", "freight-forwarding", "PAY/{SEQ:4}/{MM}/{YY}", "monthly"},
-	{"MR.BOOK", "Booking Ruang Rapat", "meeting-room", "BKR/{SEQ:4}/{MM}/{YY}", "monthly"},
+var Numberings = []struct{ DocType, Name, Module, Pattern, Reset, Scope string }{
+	{"FF.JOB", "Job Freight Forwarding", "freight-forwarding", "{SEQ:4}/{MM}/{YY}", "monthly", "global"},
+	{"FF.INV", "Invoice Freight Forwarding", "freight-forwarding", "INV/{SEQ:4}/{MM}/{YY}", "monthly", "global"},
+	{"FF.RMB", "Invoice Reimbursement Freight Forwarding", "freight-forwarding", "RMB/{SEQ:4}/{MM}/{YY}", "monthly", "global"},
+	{"FF.VB", "Vendor Bill Freight Forwarding", "freight-forwarding", "VB/{SEQ:4}/{MM}/{YY}", "monthly", "global"},
+	{"FF.RCV", "Penerimaan Pembayaran Freight Forwarding", "freight-forwarding", "RCV/{SEQ:4}/{MM}/{YY}", "monthly", "global"},
+	{"FF.PAY", "Pembayaran Vendor Freight Forwarding", "freight-forwarding", "PAY/{SEQ:4}/{MM}/{YY}", "monthly", "global"},
+	{"MR.BOOK", "Booking Ruang Rapat", "meeting-room", "BKR/{SEQ:4}/{MM}/{YY}", "monthly", "global"},
+	// e-Arsip: one counter per classification and year (Klasifikasi Arsip may point a branch to another format).
+	{"ARS", "Nomor Arsip", "e-archive", "ARS/{KLAS}/{YYYY}/{SEQ:5}", "yearly", "class"},
 }
 
 // seedNumbering adds the standard patterns whose document type the tenant has none of yet.
@@ -322,7 +324,7 @@ func seedNumbering(ctx context.Context, db *database.DB) error {
 			return err
 		}
 		if _, err := db.Q(ctx).Exec(ctx, `INSERT INTO pm.doc_numbering (code, name, doc_type, module, pattern, reset, scope, start_number, valid_from, created_by)
-			VALUES ($1, $2, $3, $4, $5, $6, 'global', 1, DATE '2026-01-01', $7)`, code, n.Name, n.DocType, n.Module, n.Pattern, n.Reset, systemUser); err != nil {
+			VALUES ($1, $2, $3, $4, $5, $6, $8, 1, DATE '2026-01-01', $7)`, code, n.Name, n.DocType, n.Module, n.Pattern, n.Reset, systemUser, n.Scope); err != nil {
 			return err
 		}
 	}

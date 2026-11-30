@@ -10,7 +10,24 @@ Satuan, Komoditas, Moda & Layanan) with Pelabuhan & Lokasi; Kurs, Kode Biaya and
 (Keuangan & Pajak); and **Dokumen** (Jenis Dokumen); for the Meeting Room module (bookings in `../ALIR_MR_SERVICE`) Gedung & Kantor
 (Geografi & Lokasi, `/pm/masters/buildings`, with the IANA zone of the building's clock), Fasilitas Ruang
 (`/pm/masters/room-amenities`) and Ruang Rapat (`/pm/masters/meeting-rooms`: seats, floor, opening hours, longest booking,
-approval, weekends, person in charge, amenities), and the number pattern `MR.BOOK`.
+approval, weekends, person in charge, amenities), and the number pattern `MR.BOOK`; for the Kalender Perusahaan module
+(events in `../ALIR_CALENDAR_SERVICE`) Hari Libur (`/pm/masters/holidays`, one per date, company-wide), Kalender Kerja
+(`/pm/masters/work-calendars`: working days and hours of an org unit on its zone; units without one follow their parent,
+then the company default) and Jenis Agenda (`/pm/masters/agenda-types`: colour, icon, restricted to agenda managers, creator roles — Auth role
+codes, empty = everyone — and approval none|required for events published beyond their owner), with
+reads for every signed-in user: `GET /pm/work-days?unit=&from=&to=`, `GET /pm/work-calendars`, `GET /pm/agenda-types`;
+Grup Kalender (`/pm/masters/calendar-groups`: members are employees, across units) and the caller's place in the
+organisation, `GET /pm/org/me` (units of the positions held or acting and every unit above, units headed and below,
+the token's organisation scope `ou` and below, groups) with the tree for filters, `GET /pm/org/units`; Sumber Kalender
+(`/pm/masters/calendar-sources`, global, platform admin: the modules whose `GET <feedUrl>?from=&to=` the calendar reads
+with the viewer's token — key, feed URL, menu right needed, colour, icon), read by everyone at `GET /pm/calendar-sources`.
+For e-Arsip (records in their own service later): Jadwal Retensi (`/pm/masters/retention-schedules`: years active and
+inactive, final action destroy|permanent|review, counted from the document date, its year end or an event the source
+module reports, legal basis), Tingkat Kerahasiaan (`/pm/masters/security-levels`: rank, download, print, watermark;
+seeded Biasa…Sangat Rahasia), Kategori Perlindungan (`/pm/masters/protection-categories`: holder roles; seeded Personalia,
+Keuangan, Legal) and Klasifikasi Arsip (`/pm/masters/archive-classes`: tree with the typed class code, KU.03.01; schedule,
+level, category and number format apply down the tree), with what applies to each class read by every signed-in user at
+`GET /pm/archive-classes[/{code}]`; number format `ARS` = `ARS/{KLAS}/{YYYY}/{SEQ:5}` counted per class (scope `class`).
 The other masters still come from the frontend's sample data until they move here.
 
 ```bash

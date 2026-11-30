@@ -47,6 +47,10 @@ var Prefixes = []struct {
 	{"doc_numbering", "Format Penomoran Dokumen", "MPN", 3}, {"company_profile", "Profil Perusahaan", "MPF", 3},
 	{"system_parameter", "System Parameter", "MSP", 3}, {"account", "Bagan Akun (COA)", "MCA", 4},
 	{"building", "Gedung & Kantor", "MGD", 3}, {"room_amenity", "Fasilitas Ruang", "MFR", 3}, {"meeting_room", "Ruang Rapat", "MRR", 3},
+	{"holiday", "Hari Libur", "MHL", 4}, {"work_calendar", "Kalender Kerja", "MKK", 3}, {"agenda_type", "Jenis Agenda", "MJA", 3},
+	{"calendar_group", "Grup Kalender", "MGK", 3},
+	{"retention_schedule", "Jadwal Retensi", "MJR", 3}, {"security_level", "Tingkat Kerahasiaan", "MTK", 3},
+	{"protection_category", "Kategori Perlindungan", "MKP", 3}, {"archive_class", "Klasifikasi Arsip", "MKA", 4},
 }
 
 // Provisioner prepares each tenant once per process.
@@ -83,6 +87,12 @@ func (p *Provisioner) Ensure(ctx context.Context, tid string) error {
 			return err
 		}
 		if err := seedDocuments(ctx, p.DB); err != nil {
+			return err
+		}
+		if err := seedCalendar(ctx, p.DB); err != nil {
+			return err
+		}
+		if err := seedArchive(ctx, p.DB); err != nil {
 			return err
 		}
 		return seedNumbering(ctx, p.DB)

@@ -11,9 +11,13 @@ import (
 	"syscall"
 	"time"
 
+	"alir.local/pm-service/internal/agendatype"
 	"alir.local/pm-service/internal/approvalrule"
+	"alir.local/pm-service/internal/archiveclass"
 	"alir.local/pm-service/internal/bank"
 	"alir.local/pm-service/internal/building"
+	"alir.local/pm-service/internal/calendargroup"
+	"alir.local/pm-service/internal/calendarsource"
 	"alir.local/pm-service/internal/chargecode"
 	"alir.local/pm-service/internal/city"
 	"alir.local/pm-service/internal/coa"
@@ -31,11 +35,13 @@ import (
 	"alir.local/pm-service/internal/employmentstatus"
 	"alir.local/pm-service/internal/exchangerate"
 	"alir.local/pm-service/internal/grade"
+	"alir.local/pm-service/internal/holiday"
 	"alir.local/pm-service/internal/incoterm"
 	"alir.local/pm-service/internal/jabatan"
 	"alir.local/pm-service/internal/location"
 	"alir.local/pm-service/internal/meetingroom"
 	"alir.local/pm-service/internal/numbering"
+	"alir.local/pm-service/internal/orgctx"
 	"alir.local/pm-service/internal/orglevel"
 	"alir.local/pm-service/internal/orgunit"
 	"alir.local/pm-service/internal/packaging"
@@ -51,13 +57,17 @@ import (
 	"alir.local/pm-service/internal/platform/outbox"
 	"alir.local/pm-service/internal/platform/tenant"
 	"alir.local/pm-service/internal/position"
+	"alir.local/pm-service/internal/protection"
+	"alir.local/pm-service/internal/retention"
 	"alir.local/pm-service/internal/roomamenity"
 	"alir.local/pm-service/internal/salesperson"
+	"alir.local/pm-service/internal/securitylevel"
 	"alir.local/pm-service/internal/servicetype"
 	"alir.local/pm-service/internal/sysparam"
 	"alir.local/pm-service/internal/taxtype"
 	"alir.local/pm-service/internal/unittype"
 	"alir.local/pm-service/internal/uom"
+	"alir.local/pm-service/internal/workcalendar"
 	"alir.local/pm-service/internal/workshift"
 )
 
@@ -135,6 +145,24 @@ func run() error {
 	master.Routes(mux, "/pm/masters/buildings", building.New(db))
 	master.Routes(mux, "/pm/masters/room-amenities", roomamenity.New(db))
 	master.Routes(mux, "/pm/masters/meeting-rooms", meetingroom.New(db))
+	// Kalender Perusahaan: holidays, working calendars per unit and agenda types; events live in ALIR_CALENDAR_SERVICE.
+	master.Routes(mux, "/pm/masters/holidays", holiday.New(db))
+	master.Routes(mux, "/pm/masters/work-calendars", workcalendar.New(db))
+	master.Routes(mux, "/pm/masters/agenda-types", agendatype.New(db))
+	workcalendar.ReadRoutes(mux, db)
+	agendatype.ReadRoutes(mux, db)
+	// e-Arsip: Jadwal Retensi, Tingkat Kerahasiaan, Kategori Perlindungan, Klasifikasi Arsip (and what applies to each
+	// class, read by every signed-in user).
+	master.Routes(mux, "/pm/masters/retention-schedules", retention.New(db))
+	master.Routes(mux, "/pm/masters/security-levels", securitylevel.New(db))
+	master.Routes(mux, "/pm/masters/protection-categories", protection.New(db))
+	master.Routes(mux, "/pm/masters/archive-classes", archiveclass.New(db))
+	archiveclass.ReadRoutes(mux, db)
+	master.Routes(mux, "/pm/masters/calendar-groups", calendargroup.New(db))
+	// Sumber Kalender (global): the modules whose feeds the calendar shows (Meeting Room, later Cuti, Proyek, Sales).
+	master.Routes(mux, "/pm/masters/calendar-sources", calendarsource.New(db))
+	calendarsource.ReadRoutes(mux, db)
+	orgctx.Routes(mux, db) // where the caller stands in the organisation (units, heads, scope, groups)
 	master.Routes(mux, "/pm/masters/incoterms", incoterm.New(db))
 	master.Routes(mux, "/pm/masters/containers", containertype.New(db))
 	master.Routes(mux, "/pm/masters/packagings", packaging.New(db))

@@ -22,6 +22,10 @@ type User struct {
 	// Platform: the installation's administrator, who alone changes the global reference masters (countries,
 	// currencies, Incoterms) that every company reads.
 	Platform bool
+	// Employee is the person's Karyawan id (claim emp; "" for an account without one) and OrgScope the deepest unit
+	// code of their organisation scope in the Authentication service (claim ou; "*" = every unit, "" = none).
+	Employee string
+	OrgScope string
 }
 
 type ctxKey struct{}
@@ -70,6 +74,11 @@ func DefaultUser(id, username, tenantID string) func(http.Handler) http.Handler 
 			if h := r.Header.Get("X-Tenant-ID"); uuidLike(h) {
 				u.TenantID = h
 			}
+			// The e2e suite places the caller in the organisation as a token would (claims emp and ou).
+			if h := r.Header.Get("X-Employee-ID"); uuidLike(h) {
+				u.Employee = h
+			}
+			u.OrgScope = r.Header.Get("X-Org-Scope")
 			next.ServeHTTP(w, r.WithContext(WithUser(r.Context(), u)))
 		})
 	}

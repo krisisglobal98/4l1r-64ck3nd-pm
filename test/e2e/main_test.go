@@ -90,6 +90,7 @@ func reset() {
 		`DELETE FROM pm.exchange_rate`, `DELETE FROM pm.charge_code_rate`, `DELETE FROM pm.charge_code`, `DELETE FROM pm.company_bank_account`, `DELETE FROM pm.company_profile`, `DELETE FROM pm.system_parameter`, `UPDATE pm.account SET parent_id = NULL`, `DELETE FROM pm.account`,
 		`DELETE FROM pm.business_partner_address`, `DELETE FROM pm.business_partner_contact`, `DELETE FROM pm.business_partner_bank_account`,
 		`DELETE FROM pm.business_partner`, `DELETE FROM pm.sales_person`,
+		`DELETE FROM pm.calendar_group_member`, `DELETE FROM pm.calendar_group`,
 		`DELETE FROM pm.meeting_room_amenity`, `DELETE FROM pm.meeting_room`, `DELETE FROM pm.room_amenity`, `DELETE FROM pm.building`,
 		`DELETE FROM pm.employee`, `DELETE FROM pm.employment_status`, `DELETE FROM pm.education_level`, `DELETE FROM pm.work_shift`, `DELETE FROM pm.bank`,
 		// Reference masters: the standard rows of the migrated tenant stay (as seeded), everything else goes.
@@ -116,6 +117,20 @@ func reset() {
 		`UPDATE pm.packaging SET is_active = true, is_deleted = false, deleted_at = NULL, deleted_by = NULL, updated_at = NULL, updated_by = NULL, version = 1`,
 		`UPDATE pm.uom SET is_active = true, is_deleted = false, deleted_at = NULL, deleted_by = NULL, updated_at = NULL, updated_by = NULL, version = 1`,
 		`UPDATE pm.currency SET is_active = true, is_deleted = false, deleted_at = NULL, deleted_by = NULL, updated_at = NULL, updated_by = NULL, version = 1`,
+		// Kalender Perusahaan: the seeded default calendar and agenda types of the migrated tenant stay (as seeded).
+		`DELETE FROM pm.holiday`,
+		`DELETE FROM pm.work_calendar WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
+		`UPDATE pm.work_calendar SET work_days = '{1,2,3,4,5}', start_time = '08:00', end_time = '17:00', time_zone = 'Asia/Jakarta', is_active = true,
+		   is_deleted = false, deleted_at = NULL, deleted_by = NULL, valid_from = NULL, valid_to = NULL, updated_at = NULL, updated_by = NULL, version = 1`,
+		`DELETE FROM pm.agenda_type WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
+		`UPDATE pm.agenda_type SET is_active = true, is_deleted = false, deleted_at = NULL, deleted_by = NULL, valid_from = NULL, valid_to = NULL,
+		   updated_at = NULL, updated_by = NULL, version = 1`,
+		// e-Arsip: classes and schedules go; the seeded security levels and protection categories of the migrated tenant stay.
+		`UPDATE pm.archive_class SET parent_id = NULL`, `DELETE FROM pm.archive_class`, `DELETE FROM pm.retention_schedule`,
+		`DELETE FROM pm.security_level WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
+		`DELETE FROM pm.protection_category WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
+		`UPDATE pm.security_level SET is_active = true, is_deleted = false, deleted_at = NULL, deleted_by = NULL, updated_at = NULL, updated_by = NULL, version = 1`,
+		`UPDATE pm.protection_category SET holder_roles = '{}', is_active = true, is_deleted = false, deleted_at = NULL, deleted_by = NULL, updated_at = NULL, updated_by = NULL, version = 1`,
 		`DELETE FROM pm.org_unit`,
 		`DELETE FROM pm.org_level WHERE code NOT IN ('group','region','wilayah','company','unit','org1','org2','org3')`,
 		`UPDATE pm.org_level SET name = CASE code WHEN 'group' THEN 'Group' WHEN 'region' THEN 'Region' WHEN 'wilayah' THEN 'Wilayah'
@@ -132,7 +147,11 @@ func reset() {
 		// Tenants other than the migrated one (the isolation suite) leave nothing behind.
 		`DELETE FROM pm.org_level WHERE tenant_id <> '` + tenantA + `'`, `DELETE FROM pm.unit_type WHERE tenant_id <> '` + tenantA + `'`,
 		`DELETE FROM pm.code_prefix WHERE tenant_id <> '` + tenantA + `'`,
-		`UPDATE pm.code_prefix SET last_number = 0, is_active = true WHERE code IN ('org_level', 'unit_type', 'org_unit', 'grade', 'jabatan', 'position', 'approval_rule', 'delegation', 'custom_flow', 'employment_status', 'education_level', 'work_shift', 'bank', 'employee', 'city', 'payment_term', 'tax_type', 'business_partner', 'sales_person', 'location', 'commodity', 'exchange_rate', 'charge_code', 'company_bank_account', 'building', 'room_amenity', 'meeting_room')`,
+		`UPDATE pm.code_prefix SET last_number = 0, is_active = true WHERE code IN ('org_level', 'unit_type', 'org_unit', 'grade', 'jabatan', 'position', 'approval_rule', 'delegation', 'custom_flow', 'employment_status', 'education_level', 'work_shift', 'bank', 'employee', 'city', 'payment_term', 'tax_type', 'business_partner', 'sales_person', 'location', 'commodity', 'exchange_rate', 'charge_code', 'company_bank_account', 'building', 'room_amenity', 'meeting_room', 'holiday', 'calendar_group', 'retention_schedule', 'archive_class')`,
+		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.security_level c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'security_level'`,
+		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.protection_category c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'protection_category'`,
+		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.work_calendar c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'work_calendar'`,
+		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.agenda_type c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'agenda_type'`,
 		// The seeded currencies and countries keep their numbers: the counter continues after them.
 		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.container_type c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'container_type'`,
 		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.packaging c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'packaging'`,

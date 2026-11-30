@@ -50,6 +50,12 @@ type user struct {
 
 // usage lists, per master table, who points to its rows. A row in use is not deleted (deactivate it instead).
 var usage = map[string][]user{
+	"archive_class": {
+		{"klasifikasi di bawahnya", `SELECT count(*) FROM pm.archive_class WHERE parent_id = $1 AND NOT is_deleted`},
+	},
+	"retention_schedule":  {{"klasifikasi arsip", `SELECT count(*) FROM pm.archive_class WHERE retention_schedule_id = $1 AND NOT is_deleted`}},
+	"security_level":      {{"klasifikasi arsip", `SELECT count(*) FROM pm.archive_class WHERE security_level_id = $1 AND NOT is_deleted`}},
+	"protection_category": {{"klasifikasi arsip", `SELECT count(*) FROM pm.archive_class WHERE protection_category_id = $1 AND NOT is_deleted`}},
 	"account": {
 		{"akun di bawahnya", `SELECT count(*) FROM pm.account WHERE parent_id = $1 AND NOT is_deleted`},
 		{"kode biaya", `SELECT count(*) FROM pm.charge_code WHERE (revenue_account_id = $1 OR cost_account_id = $1) AND NOT is_deleted`},
@@ -70,6 +76,7 @@ var usage = map[string][]user{
 		{"tenaga penjualan", `SELECT count(*) FROM pm.sales_person WHERE org_unit_id = $1 AND NOT is_deleted`},
 		{"rekening perusahaan", `SELECT count(*) FROM pm.company_bank_account WHERE org_unit_id = $1 AND NOT is_deleted`},
 		{"gedung", `SELECT count(*) FROM pm.building WHERE org_unit_id = $1 AND NOT is_deleted`},
+		{"kalender kerja", `SELECT count(*) FROM pm.work_calendar WHERE org_unit_id = $1 AND NOT is_deleted`},
 	},
 	"grade": {
 		{"jabatan", `SELECT count(*) FROM pm.jabatan WHERE grade_id = $1 AND NOT is_deleted`},
@@ -129,6 +136,7 @@ var usage = map[string][]user{
 		{"delegasi", `SELECT count(*) FROM pm.delegation WHERE delegate_employee_id = $1 AND NOT is_deleted`},
 		{"tenaga penjualan", `SELECT count(*) FROM pm.sales_person WHERE employee_id = $1 AND NOT is_deleted`},
 		{"ruang rapat (penanggung jawab)", `SELECT count(*) FROM pm.meeting_room WHERE pic_employee_id = $1 AND NOT is_deleted`},
+		{"grup kalender", `SELECT count(*) FROM pm.calendar_group_member m JOIN pm.calendar_group g ON g.id = m.calendar_group_id WHERE m.employee_id = $1 AND NOT g.is_deleted`},
 	},
 	"approval_rule": {
 		{"delegasi", `SELECT count(*) FROM pm.delegation d JOIN pm.delegation_rule x ON x.delegation_id = d.id
