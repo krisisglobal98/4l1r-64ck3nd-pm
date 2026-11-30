@@ -80,6 +80,20 @@ var Forms = []Form{
 		{Key: "operationRemarks", Label: "Operation Remarks", Group: "Catatan", Mode: Show},
 		{Key: "instruction", Label: "Instruction", Group: "Catatan", Mode: Show},
 	}},
+	// Pricing: a line keeps what a cost needs (checked when the pricing is submitted, as are the required fields).
+	{Key: "ff.pricing", Name: "Pricing (Freight Forwarding)", Module: "freight-forwarding", Fields: []Field{
+		{Key: "lines", Label: "Detail of Charges", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.chargeCode", Label: "Biaya", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.vendorCode", Label: "Vendor", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.qty", Label: "Qty", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.currencyCode", Label: "Mata uang", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.unitPrice", Label: "Harga satuan", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.exchangeRate", Label: "Kurs", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.unitCode", Label: "Unit", Group: "Detail of Charges", Mode: Show},
+		{Key: "lines.pphCode", Label: "PPh", Group: "Detail of Charges", Mode: Show},
+		{Key: "remarks", Label: "Pricing Remarks", Group: "Catatan", Mode: Show},
+		{Key: "instruction", Label: "Instruction", Group: "Catatan", Mode: Show},
+	}},
 }
 
 func formOf(key string) (Form, bool) {

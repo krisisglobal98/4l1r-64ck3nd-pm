@@ -46,6 +46,23 @@ func TestFormSetting(t *testing.T) {
 		}
 	})
 
+	t.Run("FS01b the Pricing form: line cost fields locked, unit / PPh / notes settable; forms do not share settings", func(t *testing.T) {
+		if l := must(t, call(t, "GET", fsBase, nil), 200).List; len(l) < 2 || l[1]["key"] != "ff.pricing" {
+			t.Fatalf("forms %v", l)
+		}
+		x := must(t, call(t, "PUT", fsBase+"/ff.pricing", map[string]any{"fields": map[string]any{"lines.pphCode": "required", "remarks": "hidden"}}), 200)
+		got := x.Obj["fields"].([]any)
+		if modeOf(got, "lines.pphCode") != "required" || modeOf(got, "remarks") != "hidden" || modeOf(got, "lines.unitPrice") != "required" {
+			t.Errorf("pricing %s", trunc(x.Raw))
+		}
+		if y := call(t, "PUT", fsBase+"/ff.pricing", map[string]any{"fields": map[string]any{"lines.vendorCode": "hidden"}}); !want(t, y, 422) {
+			t.Errorf("a locked line field %s", trunc(y.Raw))
+		}
+		if g := must(t, call(t, "GET", fsBase+"/ff.operation", nil), 200).Obj["fields"].([]any); modeOf(g, "instruction") != "show" {
+			t.Errorf("the Operation form keeps its own")
+		}
+	})
+
 	t.Run("FS02 a core field cannot be hidden or optional; unknown fields, modes and forms are refused", func(t *testing.T) {
 		for field, mode := range map[string]string{"originPortCode": "hidden", "customers": "show", "jobDate": "hidden"} {
 			if x := call(t, "PUT", fsBase+"/ff.operation", map[string]any{"fields": map[string]any{field: mode}}); !want(t, x, 422) || x.problem("fields."+field) == "" {
