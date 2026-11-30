@@ -52,6 +52,46 @@ func TestCompanyProfile(t *testing.T) {
 		}
 	})
 
+	t.Run("CP04 tax identity and invoice signer: PKP, NITKU (NPWP + 6), tax address, signer with signature, invoice notes", func(t *testing.T) {
+		var p map[string]any
+		for _, r := range must(t, call(t, "GET", cpBase, nil), 200).List {
+			if r["printDefault"] == true {
+				p = r
+			}
+		}
+		if p == nil {
+			t.Fatal("no profile for documents (CP01)")
+		}
+		body := map[string]any{"version": p["version"], "name": p["name"], "npwp": "0012345678901000", "printDefault": true,
+			"pkp": true, "nitku": "0012345678901000-000000", "taxAddress": "Jl. Pajak No. 1, Jakarta", "signerName": "Budi Santoso",
+			"signerTitle": "Finance Manager", "signature": tinyPNG, "invoiceNotes": "- PEMBAYARAN PENUH"}
+		x := must(t, call(t, "PUT", cpBase+"/"+p["code"].(string), body), 200)
+		if x.Obj["pkp"] != true || x.str("nitku") != "0012345678901000000000" || x.str("signerName") != "Budi Santoso" || x.str("signature") != tinyPNG || x.str("invoiceNotes") != "- PEMBAYARAN PENUH" {
+			t.Errorf("saved %s", trunc(x.Raw))
+		}
+		if pr := must(t, call(t, "GET", "/pm/company-profile/print", nil), 200); pr.str("signerTitle") != "Finance Manager" || pr.str("taxAddress") == "" {
+			t.Errorf("print %s", trunc(pr.Raw))
+		}
+		body["version"] = x.Obj["version"]
+		for field, change := range map[string]map[string]any{
+			"nitku":      {"nitku": "123"},
+			"nitku ":     {"nitku": "9999999999999999000000"}, // not this NPWP's
+			"signerName": {"signerName": nil, "signature": tinyPNG},
+			"signature":  {"signature": "data:text/plain;base64,QQ=="},
+		} {
+			b := map[string]any{}
+			for k, v := range body {
+				b[k] = v
+			}
+			for k, v := range change {
+				b[k] = v
+			}
+			if y := call(t, "PUT", cpBase+"/"+p["code"].(string), b); !want(t, y, 422) || y.problem(strings.TrimSpace(field)) == "" {
+				t.Errorf("%s: %s", field, trunc(y.Raw))
+			}
+		}
+	})
+
 	t.Run("CP03 concurrent reads of the print profile", func(t *testing.T) {
 		var bad atomic.Int32
 		parallel(30, 10, func(int) {
