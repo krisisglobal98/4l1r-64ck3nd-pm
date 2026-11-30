@@ -35,6 +35,7 @@ import (
 	"alir.local/pm-service/internal/employee"
 	"alir.local/pm-service/internal/employmentstatus"
 	"alir.local/pm-service/internal/exchangerate"
+	"alir.local/pm-service/internal/formsetting"
 	"alir.local/pm-service/internal/grade"
 	"alir.local/pm-service/internal/holiday"
 	"alir.local/pm-service/internal/incoterm"
@@ -130,6 +131,7 @@ func run() error {
 	companyprofile.PrintRoutes(mux, db)
 	master.Routes(mux, "/pm/masters/system-parameters", sysparam.New(db))
 	sysparam.ReadRoutes(mux, db)
+	formsetting.Routes(mux, db)
 	master.Routes(mux, "/pm/masters/accounts", coa.New(db))
 	// Keuangan & Pajak, Geografi & Lokasi (reference masters every module shares)
 	master.Routes(mux, "/pm/masters/currencies", currency.New(db))
