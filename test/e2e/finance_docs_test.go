@@ -78,6 +78,11 @@ func TestFinanceDocsPositive(t *testing.T) {
 		if x := call(t, "GET", fxBase+"/lookup?from=USD&date=2029-11-01", nil); x.Status != 404 {
 			t.Errorf("before any rate: %d", x.Status)
 		}
+		// Kurs pelayaran (carrier): its own type, looked up by it.
+		c := must(t, call(t, "POST", fxBase, map[string]any{"fromCurrencyCode": r.usd, "rateType": "carrier", "rate": 16250, "validFrom": d1, "source": "CMA CGM"}), 201)
+		if x := must(t, call(t, "GET", fxBase+"/lookup?from=USD&type=carrier&date=2029-11-20", nil), 200); x.str("code") != c.str("code") || x.Obj["rate"] != 16250.0 || !strings.Contains(c.str("name"), "Kurs pelayaran") {
+			t.Errorf("carrier rate %s / %s", trunc(x.Raw), c.str("name"))
+		}
 		must(t, call(t, "PUT", fxBase+"/"+b.str("code"), map[string]any{"active": false}), 200)
 		if x := must(t, call(t, "GET", fxBase+"/lookup?from=USD&date=2029-12-01", nil), 200); x.str("code") != a.str("code") {
 			t.Errorf("an inactive rate is skipped: %s", x.str("code"))

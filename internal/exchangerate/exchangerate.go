@@ -1,5 +1,6 @@
 // Package exchangerate is the master "Kurs" (Keuangan & Pajak, menu pm.exchangeRate): the rate of one currency in
-// another, by type (tax: the weekly KMK rate for tax documents; BI middle rate; bank buy/sell; internal), valid from a
+// another, by type (tax: the weekly KMK rate for tax documents; BI middle rate; bank buy/sell; internal; carrier: the
+// rate shipping lines bill freight at, Freight Forwarding's default for selling and buying lines), valid from a
 // date. Rates are history: a new rate is a new record from its date, and the rate on a date is the latest one of the
 // pair and type valid then (GET …/lookup). The target currency defaults to the rupiah; the name is made from the pair,
 // type and date.
@@ -26,9 +27,9 @@ import (
 )
 
 // Types of rate and their names.
-var Types = []string{"tax", "bi_middle", "bank_buy", "bank_sell", "internal"}
+var Types = []string{"tax", "bi_middle", "bank_buy", "bank_sell", "internal", "carrier"}
 
-var typeName = map[string]string{"tax": "Kurs pajak", "bi_middle": "Kurs tengah BI", "bank_buy": "Kurs beli bank", "bank_sell": "Kurs jual bank", "internal": "Kurs internal"}
+var typeName = map[string]string{"tax": "Kurs pajak", "bi_middle": "Kurs tengah BI", "bank_buy": "Kurs beli bank", "bank_sell": "Kurs jual bank", "internal": "Kurs internal", "carrier": "Kurs pelayaran"}
 
 const menu = "pm.exchangeRate"
 
@@ -244,7 +245,7 @@ func Routes(mux *http.ServeMux, base string, db *database.DB) {
 			p.Add("to", "Mata uang tujuan tidak sah.")
 		}
 		if _, ok := typeName[typ]; !ok {
-			p.Add("type", "Jenis kurs: tax, bi_middle, bank_buy, bank_sell atau internal.")
+			p.Add("type", "Jenis kurs: tax, bi_middle, bank_buy, bank_sell, internal atau carrier.")
 		}
 		if _, err := time.Parse(time.DateOnly, date); err != nil {
 			p.Add("date", "Tanggal berformat YYYY-MM-DD.")

@@ -9,7 +9,7 @@ import (
 )
 
 // TypeLabels name the rate types as the form and the Excel template show them.
-var TypeLabels = map[string]string{"tax": "Kurs pajak (KMK)", "bi_middle": "Kurs tengah BI", "bank_buy": "Kurs beli bank", "bank_sell": "Kurs jual bank", "internal": "Kurs internal"}
+var TypeLabels = map[string]string{"tax": "Kurs pajak (KMK)", "bi_middle": "Kurs tengah BI", "bank_buy": "Kurs beli bank", "bank_sell": "Kurs jual bank", "internal": "Kurs internal", "carrier": "Kurs pelayaran"}
 
 // importSpec is the Excel import of Kurs: one row per rate (pair, type, date); the name is made by the system.
 func importSpec(db *database.DB) *master.Import {
