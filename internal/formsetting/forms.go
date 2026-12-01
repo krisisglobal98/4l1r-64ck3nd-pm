@@ -64,19 +64,65 @@ var Forms = []Form{
 		{Key: "lines.exchangeRate", Label: "Kurs", Group: "Detail of Charges", Locked: true, Mode: Required},
 		{Key: "lines.unitCode", Label: "Unit", Group: "Detail of Charges", Mode: Show},
 		{Key: "lines.ppnCode", Label: "PPN (dan kurs pajak)", Group: "Detail of Charges", Mode: Show},
-		{Key: "reimbursements", Label: "Reimbursement", Group: "Reimbursement", Mode: Show, Modes: []string{Show, Hidden}},
+		{Key: "reimbursements", Label: "Reimbursement", Group: "Reimbursement", Mode: Show, Modes: showHide},
 		{Key: "lines.vendorCode", Label: "Vendor reimbursement", Group: "Reimbursement", Mode: Show, Needs: []string{"reimbursements"}},
 		{Key: "remarks", Label: "Marketing Remarks", Group: "Catatan", Mode: Show},
 		{Key: "instruction", Label: "Instruction", Group: "Catatan", Mode: Show},
 	}},
-	// Invoice (charges and reimbursements): the date, the lines billed and the term (due date) are core.
-	{Key: "ff.invoice", Name: "Invoice", Module: "Freight Forwarding", Desc: "Invoice dan invoice reimbursement: faktur pajak, rekening bank, catatan.", Fields: []Field{
+	// Invoice (charges): the date, the lines billed and the term (due date) are core; columns of the lines follow what
+	// Marketing keeps.
+	{Key: "ff.invoice", Name: "Invoice", Module: "Freight Forwarding", Desc: "Invoice biaya jual: faktur pajak, rekening bank, catatan, kolom baris.", Fields: []Field{
 		{Key: "invoiceDate", Label: "Tanggal invoice", Group: "Invoice", Locked: true, Mode: Required},
 		{Key: "receivableSeqs", Label: "Baris yang ditagih", Group: "Invoice", Locked: true, Mode: Required},
 		{Key: "paymentTermCode", Label: "Term of Payment", Group: "Invoice", Locked: true, Mode: Required},
-		{Key: "reuseInvoiceNo", Label: "Pakai ulang nomor void", Group: "Invoice", Mode: Show, Modes: []string{Show, Hidden}},
-		{Key: "taxInvoiceNo", Label: "No. faktur pajak", Group: "Pajak & pembayaran", Mode: Show, Needs: []string{"ff.marketing:lines.ppnCode"}},
+		{Key: "reuseInvoiceNo", Label: "Pakai ulang nomor void", Group: "Invoice", Mode: Show, Modes: showHide},
+		{Key: "lines.unit", Label: "Kolom Unit", Group: "Baris invoice", Mode: Show, Modes: showHide, Needs: []string{"ff.marketing:lines.unitCode"}},
+		{Key: "lines.ppn", Label: "Kolom PPN, DPP, nilai PPN", Group: "Baris invoice", Mode: Show, Modes: showHide, Needs: []string{"ff.marketing:lines.ppnCode"}},
+		{Key: "taxInvoiceNo", Label: "No. faktur pajak", Group: "Pajak & pembayaran", Mode: Show, Needs: []string{"ff.marketing:lines.ppnCode", "lines.ppn"}},
 		{Key: "bankAccountCode", Label: "Rekening bank (dicetak)", Group: "Pajak & pembayaran", Mode: Show},
 		{Key: "remarks", Label: "Catatan invoice", Group: "Catatan", Mode: Show},
 	}},
+	// Invoice Reimbursement: costs passed on (no PPN, no faktur); its lines are Marketing's reimbursements.
+	{Key: "ff.invoiceReimbursement", Name: "Invoice Reimbursement", Module: "Freight Forwarding", Desc: "Penagihan kembali biaya talangan: rekening bank, catatan, kolom baris.", Fields: []Field{
+		{Key: "invoiceDate", Label: "Tanggal invoice", Group: "Invoice", Locked: true, Mode: Required},
+		{Key: "receivableSeqs", Label: "Baris yang ditagih", Group: "Invoice", Locked: true, Mode: Required},
+		{Key: "paymentTermCode", Label: "Term of Payment", Group: "Invoice", Locked: true, Mode: Required},
+		{Key: "reuseInvoiceNo", Label: "Pakai ulang nomor void", Group: "Invoice", Mode: Show, Modes: showHide},
+		{Key: "lines.vendor", Label: "Kolom Vendor", Group: "Baris invoice", Mode: Show, Modes: showHide, Needs: []string{"ff.marketing:lines.vendorCode"}},
+		{Key: "lines.unit", Label: "Kolom Unit", Group: "Baris invoice", Mode: Show, Modes: showHide, Needs: []string{"ff.marketing:lines.unitCode"}},
+		{Key: "bankAccountCode", Label: "Rekening bank (dicetak)", Group: "Pembayaran", Mode: Show},
+		{Key: "remarks", Label: "Catatan invoice", Group: "Catatan", Mode: Show},
+	}},
+	// Invoice Receipt (tanda terima) of an approved invoice: the date and the receiver are core.
+	{Key: "ff.invoiceReceipt", Name: "Invoice Receipt", Module: "Freight Forwarding", Desc: "Tanda terima invoice oleh customer: no. form, catatan, data invoice yang ditampilkan.", Fields: []Field{
+		{Key: "receiptDate", Label: "Tanggal terima", Group: "Tanda terima", Locked: true, Mode: Required},
+		{Key: "receiver", Label: "Penerima", Group: "Tanda terima", Locked: true, Mode: Required},
+		{Key: "formNo", Label: "No. form", Group: "Tanda terima", Mode: Show},
+		{Key: "notes", Label: "Catatan", Group: "Tanda terima", Mode: Show},
+		{Key: "invoice.bank", Label: "Rekening bank invoice", Group: "Data invoice (khusus baca)", Mode: Show, Modes: showHide,
+			Needs: []string{"ff.invoice:bankAccountCode", "ff.invoiceReimbursement:bankAccountCode"}},
+	}},
+	// Job Sheet: read only, what the job holds from every stage. Each field shown needs its source to be kept.
+	{Key: "ff.jobsheet", Name: "Job Sheet", Module: "Freight Forwarding", Desc: "Ringkasan job (khusus baca): data dari Operation, Pricing, Marketing, dan Invoice.", Fields: []Field{
+		{Key: "customer", Label: "Customer", Group: "Pengiriman", Locked: true, Mode: Required},
+		{Key: "ports", Label: "Port of Origin / Discharging", Group: "Pengiriman", Locked: true, Mode: Required},
+		{Key: "etdEta", Label: "ETD / ETA", Group: "Pengiriman", Mode: Show, Modes: showHide, Needs: []string{"ff.operation:etd", "ff.operation:eta"}},
+		{Key: "descriptionOfGoods", Label: "Description of Goods", Group: "Pengiriman", Mode: Show, Modes: showHide, Needs: []string{"ff.operation:descriptionOfGoods"}},
+		{Key: "parties", Label: "Party / Meas", Group: "Pengiriman", Mode: Show, Modes: showHide, Needs: []string{"ff.operation:parties"}},
+		{Key: "references", Label: "References (dokumen)", Group: "Pengiriman", Mode: Show, Modes: showHide, Needs: []string{"ff.operation:documents"}},
+		{Key: "invoice", Label: "Invoice, Bill To, Terms of Payment", Group: "Penagihan", Locked: true, Mode: Required},
+		{Key: "bank", Label: "Bank", Group: "Penagihan", Mode: Show, Modes: showHide, Needs: []string{"ff.invoice:bankAccountCode"}},
+		{Key: "marketing", Label: "Marketing", Group: "Penagihan", Mode: Show, Modes: showHide, Needs: []string{"ff.operation:salesPersonCode"}},
+		{Key: "operationBy", Label: "Operation By", Group: "Penagihan", Mode: Show, Modes: showHide},
+		{Key: "remarks", Label: "Remarks (invoice)", Group: "Penagihan", Mode: Show, Modes: showHide, Needs: []string{"ff.invoice:remarks"}},
+		{Key: "payables", Label: "Payables (biaya beli)", Group: "Payables", Locked: true, Mode: Required},
+		{Key: "payables.vendor", Label: "Kolom Vendor", Group: "Payables", Mode: Show, Modes: showHide},
+		{Key: "payables.unit", Label: "Kolom Unit", Group: "Payables", Mode: Show, Modes: showHide, Needs: []string{"ff.pricing:lines.unitCode"}},
+		{Key: "receivables", Label: "Receivables (biaya jual)", Group: "Receivables", Locked: true, Mode: Required},
+		{Key: "receivables.tax", Label: "Kolom Tax dan VAT", Group: "Receivables", Mode: Show, Modes: showHide, Needs: []string{"ff.marketing:lines.ppnCode"}},
+		{Key: "receivables.unit", Label: "Kolom Unit", Group: "Receivables", Mode: Show, Modes: showHide, Needs: []string{"ff.marketing:lines.unitCode"}},
+	}},
 }
+
+// showHide: a read-only field (a column, a figure shown from another form) only shows or hides.
+var showHide = []string{Show, Hidden}

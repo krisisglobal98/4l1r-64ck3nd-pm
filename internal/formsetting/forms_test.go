@@ -53,14 +53,34 @@ func TestBroken(t *testing.T) {
 		t.Fatalf("defaults broken: %v", p)
 	}
 	st["ff.marketing:lines.ppnCode"] = Hidden
-	if p := broken(st, "ff.marketing"); len(p) != 1 || p[0].Field != "fields.lines.ppnCode" {
+	if p := broken(st, "ff.marketing"); len(p) == 0 || p[0].Field != "fields.lines.ppnCode" {
 		t.Errorf("hiding PPN while the invoice's faktur shows: %v", p)
 	}
-	if p := broken(st, "ff.invoice"); len(p) != 1 || p[0].Field != "fields.taxInvoiceNo" {
-		t.Errorf("the faktur shows while PPN is hidden: %v", p)
+	if p := broken(st, "ff.invoice"); len(p) != 2 {
+		t.Errorf("the faktur and the PPN columns show while PPN is hidden: %v", p)
 	}
 	st["ff.invoice:taxInvoiceNo"] = Hidden
+	st["ff.invoice:lines.ppn"] = Hidden
+	st["ff.jobsheet:receivables.tax"] = Hidden
 	if p := broken(st, "ff.marketing"); len(p) != 0 {
+		t.Errorf("both hidden: %v", p)
+	}
+}
+
+// Hiding a source the Job Sheet shows is refused until the Job Sheet hides it too.
+func TestBrokenJobSheet(t *testing.T) {
+	st := settings{}
+	for _, f := range Forms {
+		for _, x := range f.Fields {
+			st[f.Key+":"+x.Key] = x.Mode
+		}
+	}
+	st["ff.operation:parties"] = Hidden
+	if p := broken(st, "ff.operation"); len(p) != 1 || p[0].Field != "fields.parties" {
+		t.Errorf("Party / Meas still on the Job Sheet: %v", p)
+	}
+	st["ff.jobsheet:parties"] = Hidden
+	if p := broken(st, "ff.operation"); len(p) != 0 {
 		t.Errorf("both hidden: %v", p)
 	}
 }
