@@ -5,6 +5,7 @@
 package e2e
 
 import (
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -77,6 +78,43 @@ func TestFormSetting(t *testing.T) {
 		}
 		if x := call(t, "GET", fsBase+"/ff.unknown", nil); x.Status != 404 {
 			t.Errorf("unknown form %d", x.Status)
+		}
+	})
+
+	t.Run("FS04 relations stay whole: a field that needs another (also in another form) keeps it from being hidden", func(t *testing.T) {
+		// Same form: Voyage needs Vessel.
+		if x := call(t, "PUT", fsBase+"/ff.operation", map[string]any{"fields": map[string]any{"vessel": "hidden"}}); !want(t, x, 422) || !strings.Contains(x.problem("fields.vessel"), "Voyage") {
+			t.Errorf("hide Vessel while Voyage shows %s", trunc(x.Raw))
+		}
+		must(t, call(t, "PUT", fsBase+"/ff.operation", map[string]any{"fields": map[string]any{"vessel": "hidden", "voyage": "hidden"}}), 200)
+		must(t, call(t, "PUT", fsBase+"/ff.operation", map[string]any{"fields": map[string]any{"vessel": "show", "voyage": "show"}}), 200)
+		// Across forms: the invoice's faktur number needs the marketing's PPN.
+		if x := call(t, "PUT", fsBase+"/ff.marketing", map[string]any{"fields": map[string]any{"lines.ppnCode": "hidden"}}); !want(t, x, 422) || !strings.Contains(x.problem("fields.lines.ppnCode"), "Invoice") {
+			t.Errorf("hide PPN while the faktur shows %s", trunc(x.Raw))
+		}
+		must(t, call(t, "PUT", fsBase+"/ff.invoice", map[string]any{"fields": map[string]any{"taxInvoiceNo": "hidden"}}), 200)
+		must(t, call(t, "PUT", fsBase+"/ff.marketing", map[string]any{"fields": map[string]any{"lines.ppnCode": "hidden"}}), 200)
+		if x := call(t, "PUT", fsBase+"/ff.invoice", map[string]any{"fields": map[string]any{"taxInvoiceNo": "required"}}); !want(t, x, 422) || !strings.Contains(x.problem("fields.taxInvoiceNo"), "Marketing") {
+			t.Errorf("require the faktur while PPN is hidden %s", trunc(x.Raw))
+		}
+		g := must(t, call(t, "GET", fsBase+"/ff.marketing", nil), 200)
+		var ppn map[string]any
+		for _, f := range g.Obj["fields"].([]any) {
+			if m := f.(map[string]any); m["key"] == "lines.ppnCode" {
+				ppn = m
+			}
+		}
+		if by, _ := ppn["neededBy"].([]any); len(by) != 1 || by[0].(map[string]any)["form"] != "ff.invoice" || by[0].(map[string]any)["mode"] != "hidden" || ppn["default"] != "show" {
+			t.Errorf("neededBy %v", ppn)
+		}
+		must(t, call(t, "PUT", fsBase+"/ff.marketing", map[string]any{"fields": map[string]any{"lines.ppnCode": "show"}}), 200)
+		must(t, call(t, "PUT", fsBase+"/ff.invoice", map[string]any{"fields": map[string]any{"taxInvoiceNo": "show"}}), 200)
+		// A section only shows or hides.
+		if x := call(t, "PUT", fsBase+"/ff.marketing", map[string]any{"fields": map[string]any{"reimbursements": "required"}}); !want(t, x, 422) || !strings.Contains(x.problem("fields.reimbursements"), "Tampil atau Sembunyi") {
+			t.Errorf("a show/hide only field %s", trunc(x.Raw))
+		}
+		if l := must(t, call(t, "GET", fsBase, nil), 200).List; len(l) != 4 {
+			t.Errorf("forms %d", len(l))
 		}
 	})
 

@@ -1,0 +1,82 @@
+package formsetting
+
+// Forms are the forms that can be set, with their fields, default modes and relations. Keys are those the form
+// sends; a line field is "lines.<key>". Needs names the fields a field cannot work without, "<form>:<key>" for a field
+// of another form: while the field shows, those may not be hidden (a value pointing to nothing would be left behind).
+var Forms = []Form{
+	{Key: "ff.operation", Name: "Operation", Module: "Freight Forwarding", Desc: "Data job: rute, pihak pengiriman, muatan, dokumen, dan biaya.", Fields: []Field{
+		{Key: "jobDate", Label: "Date", Group: "Informasi job", Locked: true, Mode: Required},
+		{Key: "jobType", Label: "Jenis job", Group: "Informasi job", Mode: Show},
+		{Key: "freightType", Label: "Freight Type", Group: "Informasi job", Mode: Show},
+		{Key: "serviceTypeCode", Label: "Layanan", Group: "Informasi job", Mode: Show},
+		{Key: "incotermCode", Label: "Incoterm", Group: "Informasi job", Mode: Show},
+		{Key: "salesPersonCode", Label: "Marketing", Group: "Informasi job", Mode: Show},
+		{Key: "customers", Label: "Customer", Group: "Customer", Locked: true, Mode: Required},
+		{Key: "originPortCode", Label: "Port of Origin", Group: "Rute & jadwal", Locked: true, Mode: Required},
+		{Key: "dischargePortCode", Label: "Port of Discharging", Group: "Rute & jadwal", Locked: true, Mode: Required},
+		{Key: "vessel", Label: "Vessel", Group: "Rute & jadwal", Mode: Show},
+		{Key: "voyage", Label: "Voyage", Group: "Rute & jadwal", Mode: Show, Needs: []string{"vessel"}},
+		{Key: "etd", Label: "Estimate Time Departure", Group: "Rute & jadwal", Mode: Show},
+		{Key: "eta", Label: "Estimate Time Arrival", Group: "Rute & jadwal", Mode: Show},
+		{Key: "stuffingDate", Label: "Stuffing Date", Group: "Rute & jadwal", Mode: Show},
+		{Key: "shipperCode", Label: "Shipper", Group: "Pihak pengiriman", Mode: Show},
+		{Key: "consigneeCode", Label: "Consignee", Group: "Pihak pengiriman", Mode: Show},
+		{Key: "notifyPartyCode", Label: "Notify party", Group: "Pihak pengiriman", Mode: Show},
+		{Key: "agentCode", Label: "Agen", Group: "Pihak pengiriman", Mode: Show},
+		{Key: "carrierCode", Label: "Pelayaran / maskapai", Group: "Pihak pengiriman", Mode: Show},
+		{Key: "commodityCode", Label: "Komoditas", Group: "Muatan", Mode: Show},
+		{Key: "grossWeightKg", Label: "Berat kotor (kg)", Group: "Muatan", Mode: Show},
+		{Key: "volumeCbm", Label: "Volume (m³)", Group: "Muatan", Mode: Show},
+		{Key: "descriptionOfGoods", Label: "Description of Goods", Group: "Muatan", Mode: Show},
+		{Key: "stuffingNote", Label: "Stuffing Note", Group: "Muatan", Mode: Show},
+		{Key: "documents", Label: "Items (dokumen)", Group: "Items", Mode: Show},
+		{Key: "parties", Label: "Party / Meas", Group: "Party / Meas", Mode: Show},
+		{Key: "charges", Label: "Detail of Charges", Group: "Detail of Charges", Mode: Show},
+		{Key: "operationRemarks", Label: "Operation Remarks", Group: "Catatan", Mode: Show},
+		{Key: "instruction", Label: "Instruction", Group: "Catatan", Mode: Show},
+	}},
+	// Pricing: a line keeps what a cost needs (checked when the pricing is submitted, as are the required fields).
+	{Key: "ff.pricing", Name: "Pricing", Module: "Freight Forwarding", Desc: "Biaya beli per baris: vendor, harga, kurs, dan PPh.", Fields: []Field{
+		{Key: "lines", Label: "Detail of Charges", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.chargeCode", Label: "Biaya", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.vendorCode", Label: "Vendor", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.qty", Label: "Qty", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.currencyCode", Label: "Mata uang", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.unitPrice", Label: "Harga satuan", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.exchangeRate", Label: "Kurs", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.unitCode", Label: "Unit", Group: "Detail of Charges", Mode: Show},
+		{Key: "lines.pphCode", Label: "PPh", Group: "Detail of Charges", Mode: Show},
+		{Key: "remarks", Label: "Pricing Remarks", Group: "Catatan", Mode: Show},
+		{Key: "instruction", Label: "Instruction", Group: "Catatan", Mode: Show},
+	}},
+	// Marketing: what invoices bill. The terms (the invoice's due date), the Bill To (whom each line bills) and the
+	// selling price of a line are core; the tax rate (KMK) follows the PPN of a foreign line.
+	{Key: "ff.marketing", Name: "Marketing", Module: "Freight Forwarding", Desc: "Harga jual, Bill To, term of payment, PPN, dan reimbursement.", Fields: []Field{
+		{Key: "paymentTermCodes", Label: "Term of Payment", Group: "Penagihan", Locked: true, Mode: Required},
+		{Key: "billTo", Label: "Bill To", Group: "Penagihan", Locked: true, Mode: Required},
+		{Key: "billTo.address", Label: "Alamat Bill To", Group: "Penagihan", Mode: Show},
+		{Key: "lines", Label: "Detail of Charges", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.chargeCode", Label: "Biaya", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.billToCode", Label: "Bill To baris", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.qty", Label: "Qty", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.currencyCode", Label: "Mata uang", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.unitPrice", Label: "Harga satuan", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.exchangeRate", Label: "Kurs", Group: "Detail of Charges", Locked: true, Mode: Required},
+		{Key: "lines.unitCode", Label: "Unit", Group: "Detail of Charges", Mode: Show},
+		{Key: "lines.ppnCode", Label: "PPN (dan kurs pajak)", Group: "Detail of Charges", Mode: Show},
+		{Key: "reimbursements", Label: "Reimbursement", Group: "Reimbursement", Mode: Show, Modes: []string{Show, Hidden}},
+		{Key: "lines.vendorCode", Label: "Vendor reimbursement", Group: "Reimbursement", Mode: Show, Needs: []string{"reimbursements"}},
+		{Key: "remarks", Label: "Marketing Remarks", Group: "Catatan", Mode: Show},
+		{Key: "instruction", Label: "Instruction", Group: "Catatan", Mode: Show},
+	}},
+	// Invoice (charges and reimbursements): the date, the lines billed and the term (due date) are core.
+	{Key: "ff.invoice", Name: "Invoice", Module: "Freight Forwarding", Desc: "Invoice dan invoice reimbursement: faktur pajak, rekening bank, catatan.", Fields: []Field{
+		{Key: "invoiceDate", Label: "Tanggal invoice", Group: "Invoice", Locked: true, Mode: Required},
+		{Key: "receivableSeqs", Label: "Baris yang ditagih", Group: "Invoice", Locked: true, Mode: Required},
+		{Key: "paymentTermCode", Label: "Term of Payment", Group: "Invoice", Locked: true, Mode: Required},
+		{Key: "reuseInvoiceNo", Label: "Pakai ulang nomor void", Group: "Invoice", Mode: Show, Modes: []string{Show, Hidden}},
+		{Key: "taxInvoiceNo", Label: "No. faktur pajak", Group: "Pajak & pembayaran", Mode: Show, Needs: []string{"ff.marketing:lines.ppnCode"}},
+		{Key: "bankAccountCode", Label: "Rekening bank (dicetak)", Group: "Pajak & pembayaran", Mode: Show},
+		{Key: "remarks", Label: "Catatan invoice", Group: "Catatan", Mode: Show},
+	}},
+}
