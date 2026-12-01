@@ -50,6 +50,14 @@ var Known = map[string]struct {
 		}
 		return ""
 	}},
+	// The tax type (Jenis Pajak code) a Freight Forwarding selling charge takes when no PPN is chosen: a line always
+	// has its PPN, e.g. NON PPN.
+	"NON_PPN_TAX_CODE": {"freight-forwarding", func(v string) string {
+		if t := strings.TrimSpace(v); t == "" || len(t) > 40 || strings.ContainsAny(t, " \t") {
+			return "Isi kode Jenis Pajak, mis. MPJ005."
+		}
+		return ""
+	}},
 	// How an invoice's PPN is rounded by default (the invoice page may change it per invoice): BIASA (half up),
 	// KE_BAWAH (down), KE_ATAS (up). The PPN of the tax invoice (e-Faktur) is always rounded down.
 	"INVOICE_PPN_ROUNDING": {"freight-forwarding", func(v string) string {

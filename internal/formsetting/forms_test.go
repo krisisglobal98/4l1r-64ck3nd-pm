@@ -55,17 +55,13 @@ func TestBroken(t *testing.T) {
 	if p := broken(st, "ff.invoice"); len(p) != 0 {
 		t.Fatalf("defaults broken: %v", p)
 	}
-	st["ff.marketing:lines.ppnCode"] = Hidden
-	if p := broken(st, "ff.marketing"); len(p) == 0 || p[0].Field != "fields.lines.ppnCode" {
-		t.Errorf("hiding PPN while the invoice's faktur shows: %v", p)
-	}
-	if p := broken(st, "ff.invoice"); len(p) != 2 {
-		t.Errorf("the faktur and the PPN columns show while PPN is hidden: %v", p)
+	// The faktur number needs the invoice's PPN columns.
+	st["ff.invoice:lines.ppn"] = Hidden
+	if p := broken(st, "ff.invoice"); len(p) != 1 || p[0].Field != "fields.lines.ppn" {
+		t.Errorf("hiding the PPN columns while the faktur shows: %v", p)
 	}
 	st["ff.invoice:taxInvoiceNo"] = Hidden
-	st["ff.invoice:lines.ppn"] = Hidden
-	st["ff.jobsheet:receivables.tax"] = Hidden
-	if p := broken(st, "ff.marketing"); len(p) != 0 {
+	if p := broken(st, "ff.invoice"); len(p) != 0 {
 		t.Errorf("both hidden: %v", p)
 	}
 }

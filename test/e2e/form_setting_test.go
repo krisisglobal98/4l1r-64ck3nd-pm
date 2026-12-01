@@ -88,35 +88,36 @@ func TestFormSetting(t *testing.T) {
 		}
 		must(t, call(t, "PUT", fsBase+"/ff.operation", map[string]any{"fields": map[string]any{"vessel": "hidden", "voyage": "hidden"}}), 200)
 		must(t, call(t, "PUT", fsBase+"/ff.operation", map[string]any{"fields": map[string]any{"vessel": "show", "voyage": "show"}}), 200)
-		// Across forms: the invoice's faktur number needs the marketing's PPN.
-		if x := call(t, "PUT", fsBase+"/ff.marketing", map[string]any{"fields": map[string]any{"lines.ppnCode": "hidden"}}); !want(t, x, 422) || !strings.Contains(x.problem("fields.lines.ppnCode"), "Invoice") {
-			t.Errorf("hide PPN while the faktur shows %s", trunc(x.Raw))
-		}
+		// Same form: the faktur number needs the PPN columns.
 		if x := call(t, "PUT", fsBase+"/ff.invoice", map[string]any{"fields": map[string]any{"lines.ppn": "hidden"}}); !want(t, x, 422) || !strings.Contains(x.problem("fields.lines.ppn"), "No. faktur pajak") {
 			t.Errorf("hide the PPN columns while the faktur shows %s", trunc(x.Raw))
 		}
-		must(t, call(t, "PUT", fsBase+"/ff.invoice", map[string]any{"fields": map[string]any{"taxInvoiceNo": "hidden", "lines.ppn": "hidden"}}), 200)
-		if x := call(t, "PUT", fsBase+"/ff.marketing", map[string]any{"fields": map[string]any{"lines.ppnCode": "hidden"}}); !want(t, x, 422) || !strings.Contains(x.problem("fields.lines.ppnCode"), "Job Sheet") {
-			t.Errorf("the Job Sheet still shows Tax %s", trunc(x.Raw))
+		// Across forms: hiding Pricing's unit price needs the Job Sheet's price columns hidden first.
+		must(t, call(t, "PUT", fsBase+"/ff.pricing", map[string]any{"fields": map[string]any{"lines.amount": "hidden", "lines.amountIdr": "hidden"}}), 200)
+		if x := call(t, "PUT", fsBase+"/ff.pricing", map[string]any{"fields": map[string]any{"lines.unitPrice": "hidden"}}); !want(t, x, 422) || !strings.Contains(x.problem("fields.lines.unitPrice"), "Job Sheet") {
+			t.Errorf("hide the price while the Job Sheet shows it %s", trunc(x.Raw))
 		}
-		must(t, call(t, "PUT", fsBase+"/ff.jobsheet", map[string]any{"fields": map[string]any{"receivables.tax": "hidden"}}), 200)
-		must(t, call(t, "PUT", fsBase+"/ff.marketing", map[string]any{"fields": map[string]any{"lines.ppnCode": "hidden"}}), 200)
-		if x := call(t, "PUT", fsBase+"/ff.invoice", map[string]any{"fields": map[string]any{"taxInvoiceNo": "required"}}); !want(t, x, 422) || !strings.Contains(x.problem("fields.taxInvoiceNo"), "Marketing") {
-			t.Errorf("require the faktur while PPN is hidden %s", trunc(x.Raw))
+		must(t, call(t, "PUT", fsBase+"/ff.jobsheet", map[string]any{"fields": map[string]any{"payables.price": "hidden"}}), 200)
+		must(t, call(t, "PUT", fsBase+"/ff.pricing", map[string]any{"fields": map[string]any{"lines.unitPrice": "hidden"}}), 200)
+		if x := call(t, "PUT", fsBase+"/ff.jobsheet", map[string]any{"fields": map[string]any{"payables.price": "show"}}); !want(t, x, 422) || !strings.Contains(x.problem("fields.payables.price"), "Pricing") {
+			t.Errorf("show the Job Sheet price while Pricing hides it %s", trunc(x.Raw))
 		}
-		g := must(t, call(t, "GET", fsBase+"/ff.marketing", nil), 200)
-		var ppn map[string]any
+		g := must(t, call(t, "GET", fsBase+"/ff.pricing", nil), 200)
+		var price map[string]any
 		for _, f := range g.Obj["fields"].([]any) {
-			if m := f.(map[string]any); m["key"] == "lines.ppnCode" {
-				ppn = m
+			if m := f.(map[string]any); m["key"] == "lines.unitPrice" {
+				price = m
 			}
 		}
-		if by, _ := ppn["neededBy"].([]any); len(by) != 3 || by[0].(map[string]any)["form"] != "ff.invoice" || by[2].(map[string]any)["form"] != "ff.jobsheet" || by[0].(map[string]any)["mode"] != "hidden" || ppn["default"] != "show" {
-			t.Errorf("neededBy %v", ppn)
+		if by, _ := price["neededBy"].([]any); len(by) != 2 || by[1].(map[string]any)["form"] != "ff.jobsheet" || by[1].(map[string]any)["mode"] != "hidden" || price["default"] != "required" {
+			t.Errorf("neededBy %v", price)
 		}
-		must(t, call(t, "PUT", fsBase+"/ff.marketing", map[string]any{"fields": map[string]any{"lines.ppnCode": "show"}}), 200)
-		must(t, call(t, "PUT", fsBase+"/ff.invoice", map[string]any{"fields": map[string]any{"taxInvoiceNo": "show", "lines.ppn": "show"}}), 200)
-		must(t, call(t, "PUT", fsBase+"/ff.jobsheet", map[string]any{"fields": map[string]any{"receivables.tax": "show"}}), 200)
+		// The marketing's PPN is core: always shown and required.
+		if x := call(t, "PUT", fsBase+"/ff.marketing", map[string]any{"fields": map[string]any{"lines.ppnCode": "hidden"}}); !want(t, x, 422) {
+			t.Errorf("hide the core PPN %s", trunc(x.Raw))
+		}
+		must(t, call(t, "PUT", fsBase+"/ff.pricing", map[string]any{"fields": map[string]any{"lines.unitPrice": "required", "lines.amount": "show", "lines.amountIdr": "show"}}), 200)
+		must(t, call(t, "PUT", fsBase+"/ff.jobsheet", map[string]any{"fields": map[string]any{"payables.price": "show"}}), 200)
 		// The Job Sheet shows Operation's Party / Meas: hiding it there is refused until the Job Sheet hides it.
 		if x := call(t, "PUT", fsBase+"/ff.operation", map[string]any{"fields": map[string]any{"parties": "hidden"}}); !want(t, x, 422) || !strings.Contains(x.problem("fields.parties"), "Job Sheet") {
 			t.Errorf("hide Party / Meas while the Job Sheet shows it %s", trunc(x.Raw))
