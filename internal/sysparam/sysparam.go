@@ -50,6 +50,15 @@ var Known = map[string]struct {
 		}
 		return ""
 	}},
+	// How an invoice's PPN is rounded by default (the invoice page may change it per invoice): BIASA (half up),
+	// KE_BAWAH (down), KE_ATAS (up). The PPN of the tax invoice (e-Faktur) is always rounded down.
+	"INVOICE_PPN_ROUNDING": {"freight-forwarding", func(v string) string {
+		switch strings.ToUpper(strings.TrimSpace(v)) {
+		case "BIASA", "KE_BAWAH", "KE_ATAS":
+			return ""
+		}
+		return "Nilai: BIASA, KE_BAWAH, atau KE_ATAS."
+	}},
 }
 
 var key = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
