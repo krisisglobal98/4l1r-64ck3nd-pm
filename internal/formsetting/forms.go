@@ -54,7 +54,7 @@ var Forms = []Form{
 	}},
 	// Marketing: what invoices bill. The terms (the invoice's due date), the Bill To (whom each line bills) and the
 	// selling price of a line are core; the tax rate (KMK) follows the PPN of a foreign line.
-	{Key: "ff.marketing", Name: "Marketing", Module: "Freight Forwarding", Desc: "Harga jual, Bill To, term of payment, PPN, dan reimbursement.", Fields: []Field{
+	{Key: "ff.marketing", Name: "Marketing", Module: "Freight Forwarding", Desc: "Harga jual, Bill To, term of payment, PPN, reimbursement, dan reimbursement commission.", Fields: []Field{
 		{Key: "paymentTermCodes", Label: "Term of Payment", Group: "Penagihan", Locked: true, Mode: Required},
 		{Key: "billTo", Label: "Bill To", Group: "Penagihan", Locked: true, Mode: Required},
 		{Key: "billTo.address", Label: "Alamat Bill To", Group: "Penagihan", Mode: Show},
@@ -69,7 +69,10 @@ var Forms = []Form{
 		// Every selling charge has its PPN (none chosen: NON PPN), one kind per invoice: core.
 		{Key: "lines.ppnCode", Label: "PPN (dan kurs pajak)", Group: "Detail of Charges", Locked: true, Mode: Required},
 		{Key: "reimbursements", Label: "Reimbursement", Group: "Reimbursement", Mode: Show, Modes: showHide},
-		{Key: "lines.vendorCode", Label: "Vendor reimbursement", Group: "Reimbursement", Mode: Show, Needs: []string{"reimbursements"}},
+		// The reimbursement's vendor is filled on Pricing (as LKT); Marketing shows it.
+		{Key: "lines.vendorCode", Label: "Vendor reimbursement (diisi Pricing)", Group: "Reimbursement", Mode: Show, Needs: []string{"reimbursements"}},
+		// Reimbursement Commission (LKT's RC Detail): commission a vendor owes for the job.
+		{Key: "commissions", Label: "Reimbursement Commission", Group: "Reimbursement Commission", Mode: Show, Modes: showHide},
 		{Key: "remarks", Label: "Marketing Remarks", Group: "Catatan", Mode: Show},
 		{Key: "instruction", Label: "Instruction", Group: "Catatan", Mode: Show},
 	}},
