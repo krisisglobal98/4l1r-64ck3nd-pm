@@ -13,6 +13,7 @@ import (
 
 	"alir.local/pm-service/internal/agendatype"
 	"alir.local/pm-service/internal/approvalrule"
+	"alir.local/pm-service/internal/approvalsetting"
 	"alir.local/pm-service/internal/archiveclass"
 	"alir.local/pm-service/internal/archivesource"
 	"alir.local/pm-service/internal/bank"
@@ -132,6 +133,7 @@ func run() error {
 	master.Routes(mux, "/pm/masters/system-parameters", sysparam.New(db))
 	sysparam.ReadRoutes(mux, db)
 	formsetting.Routes(mux, db)
+	approvalsetting.Routes(mux, db)
 	master.Routes(mux, "/pm/masters/accounts", coa.New(db))
 	// Keuangan & Pajak, Geografi & Lokasi (reference masters every module shares)
 	master.Routes(mux, "/pm/masters/currencies", currency.New(db))
