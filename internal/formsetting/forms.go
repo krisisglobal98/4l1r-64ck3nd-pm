@@ -35,16 +35,19 @@ var Forms = []Form{
 		{Key: "operationRemarks", Label: "Operation Remarks", Group: "Catatan", Mode: Show},
 		{Key: "instruction", Label: "Instruction", Group: "Catatan", Mode: Show},
 	}},
-	// Pricing: a line keeps what a cost needs (checked when the pricing is submitted, as are the required fields).
+	// Pricing: charge, vendor and qty are core (always there, even empty); currency, price and rate are required by
+	// default (checked when a pricing is submitted) and may be shown only or hidden, with the columns built on them.
 	{Key: "ff.pricing", Name: "Pricing", Module: "Freight Forwarding", Desc: "Biaya beli per baris: vendor, harga, kurs, dan PPh.", Fields: []Field{
 		{Key: "lines", Label: "Detail of Charges", Group: "Detail of Charges", Locked: true, Mode: Required},
 		{Key: "lines.chargeCode", Label: "Biaya", Group: "Detail of Charges", Locked: true, Mode: Required},
 		{Key: "lines.vendorCode", Label: "Vendor", Group: "Detail of Charges", Locked: true, Mode: Required},
 		{Key: "lines.qty", Label: "Qty", Group: "Detail of Charges", Locked: true, Mode: Required},
-		{Key: "lines.currencyCode", Label: "Mata uang", Group: "Detail of Charges", Locked: true, Mode: Required},
-		{Key: "lines.unitPrice", Label: "Harga satuan", Group: "Detail of Charges", Locked: true, Mode: Required},
-		{Key: "lines.exchangeRate", Label: "Kurs", Group: "Detail of Charges", Locked: true, Mode: Required},
 		{Key: "lines.unitCode", Label: "Unit", Group: "Detail of Charges", Mode: Show},
+		{Key: "lines.currencyCode", Label: "Mata uang", Group: "Detail of Charges", Mode: Required},
+		{Key: "lines.unitPrice", Label: "Harga satuan", Group: "Detail of Charges", Mode: Required},
+		{Key: "lines.exchangeRate", Label: "Kurs", Group: "Detail of Charges", Mode: Required, Needs: []string{"lines.currencyCode"}},
+		{Key: "lines.amount", Label: "Kolom Jumlah", Group: "Detail of Charges", Mode: Show, Modes: showHide, Needs: []string{"lines.unitPrice"}},
+		{Key: "lines.amountIdr", Label: "Kolom Jumlah IDR", Group: "Detail of Charges", Mode: Show, Modes: showHide, Needs: []string{"lines.amount", "lines.exchangeRate"}},
 		{Key: "lines.pphCode", Label: "PPh", Group: "Detail of Charges", Mode: Show},
 		{Key: "remarks", Label: "Pricing Remarks", Group: "Catatan", Mode: Show},
 		{Key: "instruction", Label: "Instruction", Group: "Catatan", Mode: Show},
@@ -118,6 +121,7 @@ var Forms = []Form{
 		{Key: "payables", Label: "Payables (biaya beli)", Group: "Payables", Locked: true, Mode: Required},
 		{Key: "payables.vendor", Label: "Kolom Vendor", Group: "Payables", Mode: Show, Modes: showHide},
 		{Key: "payables.unit", Label: "Kolom Unit", Group: "Payables", Mode: Show, Modes: showHide, Needs: []string{"ff.pricing:lines.unitCode"}},
+		{Key: "payables.price", Label: "Kolom harga dan total (USD / IDR)", Group: "Payables", Mode: Show, Modes: showHide, Needs: []string{"ff.pricing:lines.unitPrice", "ff.pricing:lines.exchangeRate"}},
 		{Key: "receivables", Label: "Receivables (biaya jual)", Group: "Receivables", Locked: true, Mode: Required},
 		{Key: "receivables.tax", Label: "Kolom Tax dan VAT", Group: "Receivables", Mode: Show, Modes: showHide, Needs: []string{"ff.marketing:lines.ppnCode"}},
 		{Key: "receivables.unit", Label: "Kolom Unit", Group: "Receivables", Mode: Show, Modes: showHide, Needs: []string{"ff.marketing:lines.unitCode"}},

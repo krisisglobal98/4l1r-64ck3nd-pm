@@ -1,6 +1,9 @@
 package formsetting
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // The registry holds together: unique keys, defaults allowed, core fields required, every relation to a real field
 // that is not core (a core field is never hidden, so a relation to it guards nothing) and no field needing itself.
@@ -82,5 +85,40 @@ func TestBrokenJobSheet(t *testing.T) {
 	st["ff.jobsheet:parties"] = Hidden
 	if p := broken(st, "ff.operation"); len(p) != 0 {
 		t.Errorf("both hidden: %v", p)
+	}
+}
+
+// Pricing: charge, vendor and qty are core; hiding the price needs its columns hidden here and on the Job Sheet.
+func TestBrokenPricing(t *testing.T) {
+	st := settings{}
+	for _, f := range Forms {
+		for _, x := range f.Fields {
+			st[f.Key+":"+x.Key] = x.Mode
+		}
+	}
+	for _, k := range []string{"lines.chargeCode", "lines.vendorCode", "lines.qty"} {
+		for _, f := range Forms {
+			for _, x := range f.Fields {
+				if f.Key == "ff.pricing" && x.Key == k && !x.Locked {
+					t.Errorf("%s must be locked", k)
+				}
+			}
+		}
+	}
+	st["ff.pricing:lines.unitPrice"] = Hidden
+	if p := broken(st, "ff.pricing"); len(p) != 1 || p[0].Field != "fields.lines.unitPrice" {
+		t.Errorf("price hidden while the amount column and the Job Sheet price show: %v", p)
+	}
+	st["ff.pricing:lines.amount"], st["ff.pricing:lines.amountIdr"] = Hidden, Hidden
+	if p := broken(st, "ff.pricing"); len(p) != 1 || !strings.Contains(p[0].Message, "Job Sheet") {
+		t.Errorf("the Job Sheet price still shows: %v", p)
+	}
+	st["ff.jobsheet:payables.price"] = Hidden
+	if p := broken(st, "ff.pricing"); len(p) != 0 {
+		t.Errorf("all hidden: %v", p)
+	}
+	st["ff.pricing:lines.currencyCode"] = Hidden
+	if p := broken(st, "ff.pricing"); len(p) != 1 || p[0].Field != "fields.lines.currencyCode" {
+		t.Errorf("currency hidden while the rate shows: %v", p)
 	}
 }
