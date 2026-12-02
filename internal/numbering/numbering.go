@@ -28,10 +28,10 @@ import (
 
 var (
 	Resets  = []string{"never", "yearly", "monthly", "daily"}
-	Scopes  = []string{"global", "company", "unit", "port", "class"}
+	Scopes  = []string{"global", "company", "unit", "port", "class", "building"}
 	token   = regexp.MustCompile(`\{([A-Z]+)(?::(\d+))?\}`)
 	docType = regexp.MustCompile(`^[A-Z][A-Z0-9_.-]{1,39}$`)
-	known   = map[string]bool{"PT": true, "UNIT": true, "YYYY": true, "YY": true, "MM": true, "DD": true, "SEQ": true, "PORT": true, "KLAS": true}
+	known   = map[string]bool{"PT": true, "UNIT": true, "YYYY": true, "YY": true, "MM": true, "DD": true, "SEQ": true, "PORT": true, "KLAS": true, "GDG": true}
 )
 
 // Problem says why a pattern cannot be used with this reset and scope ("" when it can): numbers must never repeat.
@@ -40,7 +40,7 @@ func Problem(pattern, reset, scope string) string {
 	has := map[string]bool{}
 	for _, m := range token.FindAllStringSubmatch(pattern, -1) {
 		if !known[m[1]] {
-			return fmt.Sprintf("Token {%s} tidak dikenal. Gunakan {PT}, {UNIT}, {PORT}, {KLAS}, {YYYY}, {YY}, {MM}, {DD}, atau {SEQ:n}.", m[1])
+			return fmt.Sprintf("Token {%s} tidak dikenal. Gunakan {PT}, {UNIT}, {PORT}, {KLAS}, {GDG}, {YYYY}, {YY}, {MM}, {DD}, atau {SEQ:n}.", m[1])
 		}
 		has[m[1]] = true
 		if m[1] == "SEQ" {
@@ -69,6 +69,8 @@ func Problem(pattern, reset, scope string) string {
 		return "Urutan per pelabuhan butuh {PORT} (singkatan pelabuhan asal) agar nomor antar-pelabuhan tidak sama."
 	case scope == "class" && !has["KLAS"]:
 		return "Urutan per klasifikasi butuh {KLAS} (kode klasifikasi arsip) agar nomor antar-klasifikasi tidak sama."
+	case scope == "building" && !has["GDG"]:
+		return "Urutan per gedung butuh {GDG} (kode gedung) agar nomor antar-gedung tidak sama."
 	}
 	return ""
 }

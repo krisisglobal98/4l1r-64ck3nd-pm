@@ -307,6 +307,8 @@ var Numberings = []struct{ DocType, Name, Module, Pattern, Reset, Scope string }
 	{"MR.BOOK", "Booking Ruang Rapat", "meeting-room", "BKR/{SEQ:4}/{MM}/{YY}", "monthly", "global"},
 	// e-Arsip: one counter per classification and year (Klasifikasi Arsip may point a branch to another format).
 	{"ARS", "Nomor Arsip", "e-archive", "ARS/{KLAS}/{YYYY}/{SEQ:5}", "yearly", "class"},
+	// Buku Tamu: one counter for the company; a company may count per building instead (scope building, token {GDG}).
+	{"VIS.VISIT", "Kunjungan Tamu", "visitor", "VIS/{SEQ:4}/{MM}/{YY}", "monthly", "global"},
 }
 
 // seedNumbering adds the standard patterns whose document type the tenant has none of yet.

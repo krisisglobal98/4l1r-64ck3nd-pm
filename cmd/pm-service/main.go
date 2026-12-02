@@ -61,6 +61,7 @@ import (
 	"alir.local/pm-service/internal/platform/tenant"
 	"alir.local/pm-service/internal/position"
 	"alir.local/pm-service/internal/protection"
+	"alir.local/pm-service/internal/receptionpost"
 	"alir.local/pm-service/internal/retention"
 	"alir.local/pm-service/internal/roomamenity"
 	"alir.local/pm-service/internal/salesperson"
@@ -68,8 +69,11 @@ import (
 	"alir.local/pm-service/internal/servicetype"
 	"alir.local/pm-service/internal/sysparam"
 	"alir.local/pm-service/internal/taxtype"
+	"alir.local/pm-service/internal/unitreceiver"
 	"alir.local/pm-service/internal/unittype"
 	"alir.local/pm-service/internal/uom"
+	"alir.local/pm-service/internal/visitortype"
+	"alir.local/pm-service/internal/visitpurpose"
 	"alir.local/pm-service/internal/workcalendar"
 	"alir.local/pm-service/internal/workshift"
 )
@@ -170,6 +174,16 @@ func run() error {
 	// Sumber Kalender (global): the modules whose feeds the calendar shows (Meeting Room, later Cuti, Proyek, Sales).
 	master.Routes(mux, "/pm/masters/calendar-sources", calendarsource.New(db))
 	calendarsource.ReadRoutes(mux, db)
+	// Buku Tamu: Jenis Tamu, Tujuan Kunjungan, Pos Penerimaan, Penerima Tamu Unit (read by every signed-in user too);
+	// visits live in ALIR_MVISIT_SERVICE.
+	master.Routes(mux, "/pm/masters/visitor-types", visitortype.New(db))
+	master.Routes(mux, "/pm/masters/visit-purposes", visitpurpose.New(db))
+	master.Routes(mux, "/pm/masters/reception-posts", receptionpost.New(db))
+	master.Routes(mux, "/pm/masters/unit-receivers", unitreceiver.New(db))
+	visitortype.ReadRoutes(mux, db)
+	visitpurpose.ReadRoutes(mux, db)
+	receptionpost.ReadRoutes(mux, db)
+	unitreceiver.ReadRoutes(mux, db)
 	orgctx.Routes(mux, db) // where the caller stands in the organisation (units, heads, scope, groups)
 	master.Routes(mux, "/pm/masters/incoterms", incoterm.New(db))
 	master.Routes(mux, "/pm/masters/containers", containertype.New(db))

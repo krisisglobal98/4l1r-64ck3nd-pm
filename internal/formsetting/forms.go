@@ -130,6 +130,18 @@ var Forms = []Form{
 		{Key: "receivables.tax", Label: "Kolom Tax dan VAT", Group: "Receivables", Mode: Show, Modes: showHide},
 		{Key: "receivables.unit", Label: "Kolom Unit", Group: "Receivables", Mode: Show, Modes: showHide, Needs: []string{"ff.marketing:lines.unitCode"}},
 	}},
+	// Buku Tamu: the desk's registration form. What a kind of visitor (Jenis Tamu) adds — the company required, an
+	// identity seen — is read from that master, not set here.
+	{Key: "visitor.registration", Name: "Registrasi Tamu", Module: "Buku Tamu", Desc: "Data tamu dan kunjungannya di meja penerimaan.", Fields: []Field{
+		{Key: "name", Label: "Nama lengkap", Group: "Tamu", Locked: true, Mode: Required},
+		{Key: "companyName", Label: "Perusahaan / instansi", Group: "Tamu", Mode: Show},
+		{Key: "phone", Label: "Nomor HP", Group: "Tamu", Mode: Show},
+		{Key: "email", Label: "Email", Group: "Tamu", Mode: Show},
+		{Key: "visitorTypeCode", Label: "Jenis tamu", Group: "Kunjungan", Locked: true, Mode: Required},
+		{Key: "purposeCode", Label: "Tujuan kunjungan", Group: "Kunjungan", Locked: true, Mode: Required},
+		{Key: "host", Label: "PIC atau unit tujuan", Group: "Kunjungan", Locked: true, Mode: Required},
+		{Key: "note", Label: "Catatan", Group: "Kunjungan", Mode: Show},
+	}},
 }
 
 // showHide: a read-only field (a column, a figure shown from another form) only shows or hides.

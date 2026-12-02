@@ -126,7 +126,7 @@ func TestFormSetting(t *testing.T) {
 		if x := call(t, "PUT", fsBase+"/ff.marketing", map[string]any{"fields": map[string]any{"reimbursements": "required"}}); !want(t, x, 422) || !strings.Contains(x.problem("fields.reimbursements"), "Tampil atau Sembunyi") {
 			t.Errorf("a show/hide only field %s", trunc(x.Raw))
 		}
-		if l := must(t, call(t, "GET", fsBase, nil), 200).List; len(l) != 7 {
+		if l := must(t, call(t, "GET", fsBase, nil), 200).List; len(l) != 8 {
 			t.Errorf("forms %d", len(l))
 		}
 	})

@@ -54,8 +54,8 @@ var usage = map[string][]user{
 		{"klasifikasi di bawahnya", `SELECT count(*) FROM pm.archive_class WHERE parent_id = $1 AND NOT is_deleted`},
 		{"peta klasifikasi sumber", `SELECT count(*) FROM pm.archive_source_map WHERE archive_class_id = $1 AND NOT is_deleted`},
 	},
-	"archive_source": {{"peta klasifikasi sumber", `SELECT count(*) FROM pm.archive_source_map WHERE archive_source_id = $1 AND NOT is_deleted`}},
-	"retention_schedule":  {{"klasifikasi arsip", `SELECT count(*) FROM pm.archive_class WHERE retention_schedule_id = $1 AND NOT is_deleted`}},
+	"archive_source":     {{"peta klasifikasi sumber", `SELECT count(*) FROM pm.archive_source_map WHERE archive_source_id = $1 AND NOT is_deleted`}},
+	"retention_schedule": {{"klasifikasi arsip", `SELECT count(*) FROM pm.archive_class WHERE retention_schedule_id = $1 AND NOT is_deleted`}},
 	"security_level": {
 		{"klasifikasi arsip", `SELECT count(*) FROM pm.archive_class WHERE security_level_id = $1 AND NOT is_deleted`},
 		{"peta klasifikasi sumber", `SELECT count(*) FROM pm.archive_source_map WHERE security_level_id = $1 AND NOT is_deleted`},
@@ -82,6 +82,7 @@ var usage = map[string][]user{
 		{"rekening perusahaan", `SELECT count(*) FROM pm.company_bank_account WHERE org_unit_id = $1 AND NOT is_deleted`},
 		{"gedung", `SELECT count(*) FROM pm.building WHERE org_unit_id = $1 AND NOT is_deleted`},
 		{"kalender kerja", `SELECT count(*) FROM pm.work_calendar WHERE org_unit_id = $1 AND NOT is_deleted`},
+		{"penerima tamu unit", `SELECT count(*) FROM pm.unit_receiver WHERE org_unit_id = $1 AND NOT is_deleted`},
 	},
 	"grade": {
 		{"jabatan", `SELECT count(*) FROM pm.jabatan WHERE grade_id = $1 AND NOT is_deleted`},
@@ -124,7 +125,11 @@ var usage = map[string][]user{
 		{"lokasi", `SELECT count(*) FROM pm.location WHERE city_id = $1 AND NOT is_deleted`},
 		{"gedung", `SELECT count(*) FROM pm.building WHERE city_id = $1 AND NOT is_deleted`},
 	},
-	"building":     {{"ruang rapat", `SELECT count(*) FROM pm.meeting_room WHERE building_id = $1 AND NOT is_deleted`}},
+	"building": {
+		{"ruang rapat", `SELECT count(*) FROM pm.meeting_room WHERE building_id = $1 AND NOT is_deleted`},
+		{"pos penerimaan", `SELECT count(*) FROM pm.reception_post WHERE building_id = $1 AND NOT is_deleted`},
+	},
+	"visitor_type": {{"tujuan kunjungan", `SELECT count(DISTINCT x.id) FROM pm.visit_purpose x JOIN pm.visit_purpose_type t ON t.visit_purpose_id = x.id WHERE t.visitor_type_id = $1 AND NOT x.is_deleted`}},
 	"room_amenity": {{"ruang rapat", `SELECT count(DISTINCT x.id) FROM pm.meeting_room x JOIN pm.meeting_room_amenity a ON a.meeting_room_id = x.id WHERE a.room_amenity_id = $1 AND NOT x.is_deleted`}},
 	"payment_term": {{"mitra bisnis", `SELECT count(*) FROM pm.business_partner WHERE (customer_payment_term_id = $1 OR vendor_payment_term_id = $1) AND NOT is_deleted`}},
 	"tax_type": {
@@ -142,6 +147,8 @@ var usage = map[string][]user{
 		{"tenaga penjualan", `SELECT count(*) FROM pm.sales_person WHERE employee_id = $1 AND NOT is_deleted`},
 		{"ruang rapat (penanggung jawab)", `SELECT count(*) FROM pm.meeting_room WHERE pic_employee_id = $1 AND NOT is_deleted`},
 		{"grup kalender", `SELECT count(*) FROM pm.calendar_group_member m JOIN pm.calendar_group g ON g.id = m.calendar_group_id WHERE m.employee_id = $1 AND NOT g.is_deleted`},
+		{"pos penerimaan (petugas)", `SELECT count(*) FROM pm.reception_post_officer o JOIN pm.reception_post x ON x.id = o.reception_post_id WHERE o.employee_id = $1 AND NOT x.is_deleted`},
+		{"penerima tamu unit", `SELECT count(*) FROM pm.unit_receiver_member m JOIN pm.unit_receiver x ON x.id = m.unit_receiver_id WHERE m.employee_id = $1 AND NOT x.is_deleted`},
 	},
 	"approval_rule": {
 		{"delegasi", `SELECT count(*) FROM pm.delegation d JOIN pm.delegation_rule x ON x.delegation_id = d.id

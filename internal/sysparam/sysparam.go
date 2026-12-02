@@ -37,7 +37,17 @@ type Input struct {
 }
 
 // Modules a parameter belongs to.
-var Modules = []string{"umum", "freight-forwarding", "finance", "hr"}
+var Modules = []string{"umum", "freight-forwarding", "finance", "hr", "visitor"}
+
+// minutes checks a count of minutes in [lo, hi].
+func minutes(lo, hi int) func(string) string {
+	return func(v string) string {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err != nil || n < lo || n > hi {
+			return fmt.Sprintf("Jumlah menit %d–%d.", lo, hi)
+		}
+		return ""
+	}
+}
 
 // Known are the parameters the modules read, with what their value must be.
 var Known = map[string]struct {
@@ -66,6 +76,17 @@ var Known = map[string]struct {
 			return ""
 		}
 		return "Nilai: BIASA, KE_BAWAH, atau KE_ATAS."
+	}},
+	// Buku Tamu: minutes a checked-in visitor waits before the host is reminded, and before the unit's next receiver is
+	// told (defaults 10 and 15); months a finished visit keeps the visitor's name and contact before it is anonymised
+	// (default 12).
+	"VISITOR_WAIT_REMIND_MINUTES":   {"visitor", minutes(1, 120)},
+	"VISITOR_WAIT_ESCALATE_MINUTES": {"visitor", minutes(1, 240)},
+	"VISITOR_DATA_RETENTION_MONTHS": {"visitor", func(v string) string {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err != nil || n < 1 || n > 120 {
+			return "Jumlah bulan 1–120."
+		}
+		return ""
 	}},
 }
 

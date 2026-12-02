@@ -31,6 +31,16 @@ level, category and number format apply down the tree), with what applies to eac
 (`/pm/masters/archive-sources`: the module's key at e-Arsip and the link back to its transaction) and Peta Klasifikasi
 Sumber (`/pm/masters/archive-source-maps`: per source and document type the class, a stricter level, declared at once
 or not); e-Arsip reads a registered source with `GET /pm/archive-sources/{key}` (any signed-in user).
+For Buku Tamu (visits in `../ALIR_MVISIT_SERVICE`): Jenis Tamu (`/pm/masters/visitor-types`: origin external|internal,
+badge colour, identity seen, company required, escort required, pass days 1–31; 12 seeded per tenant), Tujuan Kunjungan
+(`/pm/masters/visit-purposes`: optionally for some kinds; 10 seeded), Pos Penerimaan (`/pm/masters/reception-posts`: a
+lobby or guard post of a building, hours on the building's clock, group as leader + head count allowed or not, the
+employees on duty) and Penerima Tamu Unit (`/pm/masters/unit-receivers`: one per unit, receivers in the order they are
+told; an empty name is the unit's), read by every signed-in user at `GET /pm/visitor-types`, `/pm/visit-purposes`,
+`/pm/reception-posts`, `/pm/unit-receivers`; the form `visitor.registration` in Pengaturan Form; number format
+`VIS.VISIT` = `VIS/{SEQ:4}/{MM}/{YY}`, which a company may count per building instead (scope `building`, token `{GDG}` =
+the building's code); System Parameter `VISITOR_WAIT_REMIND_MINUTES`, `VISITOR_WAIT_ESCALATE_MINUTES`,
+`VISITOR_DATA_RETENTION_MONTHS`.
 The other masters still come from the frontend's sample data until they move here.
 
 ```bash
