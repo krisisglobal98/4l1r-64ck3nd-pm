@@ -39,6 +39,27 @@ type Input struct {
 // Modules a parameter belongs to.
 var Modules = []string{"umum", "freight-forwarding", "finance", "hr", "visitor"}
 
+// isoCodes checks a comma-separated list of 1..max currency ISO codes (3 letters, e.g. IDR,USD).
+func isoCodes(max int) func(string) string {
+	return func(v string) string {
+		parts := strings.Split(v, ",")
+		if len(parts) > max {
+			return fmt.Sprintf("Paling banyak %d kode mata uang.", max)
+		}
+		for _, x := range parts {
+			if !isoCode.MatchString(strings.ToUpper(strings.TrimSpace(x))) {
+				if max == 1 {
+					return "Isi kode ISO mata uang 3 huruf, mis. IDR."
+				}
+				return "Isi kode ISO mata uang 3 huruf dipisah koma, mis. IDR,USD."
+			}
+		}
+		return ""
+	}
+}
+
+var isoCode = regexp.MustCompile(`^[A-Z]{3}$`)
+
 // minutes checks a count of minutes in [lo, hi].
 func minutes(lo, hi int) func(string) string {
 	return func(v string) string {
@@ -77,6 +98,12 @@ var Known = map[string]struct {
 		}
 		return "Nilai: BIASA, KE_BAWAH, atau KE_ATAS."
 	}},
+	// The company's currencies (ISO codes of Mata Uang): BASE_CURRENCY is the bookkeeping one (profit in one currency,
+	// "setara IDR"); ALLOWED_CURRENCIES the ones its documents use (a short list shows as buttons; empty: every active
+	// currency); DEFAULT_CURRENCY the one a new line starts in.
+	"BASE_CURRENCY":      {"umum", isoCodes(1)},
+	"ALLOWED_CURRENCIES": {"umum", isoCodes(20)},
+	"DEFAULT_CURRENCY":   {"umum", isoCodes(1)},
 	// Buku Tamu: minutes a checked-in visitor waits before the host is reminded, and before the unit's next receiver is
 	// told (defaults 10 and 15); months a finished visit keeps the visitor's name and contact before it is anonymised
 	// (default 12).
