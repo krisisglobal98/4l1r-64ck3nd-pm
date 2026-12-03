@@ -7,7 +7,7 @@ import (
 
 // BasisLabels / AppliesLabels name the choices as the form and the Excel template show them.
 var (
-	BasisLabels = map[string]string{"invoice_date": "Tanggal invoice", "receipt_date": "Tanggal invoice diterima", "bl_date": "Tanggal B/L",
+	BasisLabels = map[string]string{"cash": "Tunai (H+0)", "invoice_date": "Tanggal invoice", "receipt_date": "Tanggal invoice diterima", "bl_date": "Tanggal B/L",
 		"etd": "ETD (berangkat)", "eta": "ETA (tiba)", "end_of_month": "Akhir bulan", "delivery": "Tanggal serah terima"}
 	AppliesLabels = map[string]string{"both": "Customer dan vendor", "customer": "Customer", "vendor": "Vendor"}
 )

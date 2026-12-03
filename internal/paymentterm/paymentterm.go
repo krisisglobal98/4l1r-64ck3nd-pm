@@ -15,7 +15,7 @@ import (
 )
 
 // Bases are the dates the days count from.
-var Bases = []string{"invoice_date", "receipt_date", "bl_date", "etd", "eta", "end_of_month", "delivery"}
+var Bases = []string{"cash", "invoice_date", "receipt_date", "bl_date", "etd", "eta", "end_of_month", "delivery"}
 
 type PaymentTerm struct {
 	record.Base
@@ -41,6 +41,10 @@ func Parse(v record.Values) (Input, record.Problems) {
 		p.Add("days", "Jumlah hari paling banyak 365.")
 	}
 	in.Basis = record.ChoiceOr(v, "basis", "Dasar perhitungan", Bases, "invoice_date", &p)
+	// Tunai: paid on the spot, due on the invoice date itself.
+	if in.Basis == "cash" && in.Days != 0 && !p.Has("days") {
+		p.Add("days", "Term tunai jatuh tempo di hari invoice: jumlah hari 0.")
+	}
 	if d := record.Decimal(v, "downPaymentPct", "Uang muka (%)", 0, 100, 2, false, &p); d != nil {
 		in.DownPaymentPct = *d
 	}
