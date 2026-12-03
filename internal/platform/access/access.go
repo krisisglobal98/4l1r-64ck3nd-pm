@@ -6,6 +6,7 @@ package access
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"alir.local/pm-service/internal/platform/apperr"
 )
@@ -79,6 +80,16 @@ func DefaultUser(id, username, tenantID string) func(http.Handler) http.Handler 
 				u.Employee = h
 			}
 			u.OrgScope = r.Header.Get("X-Org-Scope")
+			// X-Act-Grants: "<menu>=<action>,<action>;<menu>=…" narrows the caller to those grants (the e2e suite checks
+			// rights such as approve with it). It can only narrow access: this mode already gives everyone everything.
+			if h := r.Header.Get("X-Act-Grants"); h != "" {
+				u.Full, u.Platform, u.Grants = false, false, map[string][]string{}
+				for _, g := range strings.Split(h, ";") {
+					if menu, acts, ok := strings.Cut(g, "="); ok {
+						u.Grants[menu] = strings.Split(acts, ",")
+					}
+				}
+			}
 			next.ServeHTTP(w, r.WithContext(WithUser(r.Context(), u)))
 		})
 	}

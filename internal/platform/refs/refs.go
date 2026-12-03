@@ -83,6 +83,8 @@ var usage = map[string][]user{
 		{"gedung", `SELECT count(*) FROM pm.building WHERE org_unit_id = $1 AND NOT is_deleted`},
 		{"kalender kerja", `SELECT count(*) FROM pm.work_calendar WHERE org_unit_id = $1 AND NOT is_deleted`},
 		{"penerima tamu unit", `SELECT count(*) FROM pm.unit_receiver WHERE org_unit_id = $1 AND NOT is_deleted`},
+		{"nomor ekstensi", `SELECT count(*) FROM pm.phone_extension WHERE org_unit_id = $1 AND NOT is_deleted`},
+		{"alias unit", `SELECT count(*) FROM pm.unit_alias WHERE org_unit_id = $1 AND NOT is_deleted`},
 	},
 	"grade": {
 		{"jabatan", `SELECT count(*) FROM pm.jabatan WHERE grade_id = $1 AND NOT is_deleted`},
@@ -128,10 +130,18 @@ var usage = map[string][]user{
 	"building": {
 		{"ruang rapat", `SELECT count(*) FROM pm.meeting_room WHERE building_id = $1 AND NOT is_deleted`},
 		{"pos penerimaan", `SELECT count(*) FROM pm.reception_post WHERE building_id = $1 AND NOT is_deleted`},
+		{"nomor ekstensi", `SELECT count(*) FROM pm.phone_extension WHERE building_id = $1 AND NOT is_deleted`},
+		{"kontak layanan", `SELECT count(*) FROM pm.service_contact WHERE building_id = $1 AND NOT is_deleted`},
+		{"sistem telepon", `SELECT count(DISTINCT s.id) FROM pm.phone_system s LEFT JOIN pm.phone_system_building b ON b.phone_system_id = s.id
+			LEFT JOIN pm.phone_system_admin a ON a.phone_system_id = s.id WHERE (b.building_id = $1 OR a.building_id = $1) AND NOT s.is_deleted`},
 	},
-	"visitor_type": {{"tujuan kunjungan", `SELECT count(DISTINCT x.id) FROM pm.visit_purpose x JOIN pm.visit_purpose_type t ON t.visit_purpose_id = x.id WHERE t.visitor_type_id = $1 AND NOT x.is_deleted`}},
-	"room_amenity": {{"ruang rapat", `SELECT count(DISTINCT x.id) FROM pm.meeting_room x JOIN pm.meeting_room_amenity a ON a.meeting_room_id = x.id WHERE a.room_amenity_id = $1 AND NOT x.is_deleted`}},
-	"payment_term": {{"mitra bisnis", `SELECT count(*) FROM pm.business_partner WHERE (customer_payment_term_id = $1 OR vendor_payment_term_id = $1) AND NOT is_deleted`}},
+	"meeting_room":    {{"nomor ekstensi", `SELECT count(*) FROM pm.phone_extension WHERE meeting_room_id = $1 AND NOT is_deleted`}},
+	"reception_post":  {{"nomor ekstensi", `SELECT count(*) FROM pm.phone_extension WHERE reception_post_id = $1 AND NOT is_deleted`}},
+	"service_contact": {{"nomor ekstensi", `SELECT count(*) FROM pm.phone_extension WHERE service_contact_id = $1 AND NOT is_deleted`}},
+	"phone_extension": {{"pengecualian direktori", `SELECT count(*) FROM pm.directory_exception WHERE via_extension_id = $1 AND NOT is_deleted`}},
+	"visitor_type":    {{"tujuan kunjungan", `SELECT count(DISTINCT x.id) FROM pm.visit_purpose x JOIN pm.visit_purpose_type t ON t.visit_purpose_id = x.id WHERE t.visitor_type_id = $1 AND NOT x.is_deleted`}},
+	"room_amenity":    {{"ruang rapat", `SELECT count(DISTINCT x.id) FROM pm.meeting_room x JOIN pm.meeting_room_amenity a ON a.meeting_room_id = x.id WHERE a.room_amenity_id = $1 AND NOT x.is_deleted`}},
+	"payment_term":    {{"mitra bisnis", `SELECT count(*) FROM pm.business_partner WHERE (customer_payment_term_id = $1 OR vendor_payment_term_id = $1) AND NOT is_deleted`}},
 	"tax_type": {
 		{"mitra bisnis", `SELECT count(*) FROM pm.business_partner WHERE vendor_tax_type_id = $1 AND NOT is_deleted`},
 		{"kode biaya", `SELECT count(*) FROM pm.charge_code WHERE (ppn_tax_type_id = $1 OR pph_tax_type_id = $1) AND NOT is_deleted`},
@@ -149,6 +159,9 @@ var usage = map[string][]user{
 		{"grup kalender", `SELECT count(*) FROM pm.calendar_group_member m JOIN pm.calendar_group g ON g.id = m.calendar_group_id WHERE m.employee_id = $1 AND NOT g.is_deleted`},
 		{"pos penerimaan (petugas)", `SELECT count(*) FROM pm.reception_post_officer o JOIN pm.reception_post x ON x.id = o.reception_post_id WHERE o.employee_id = $1 AND NOT x.is_deleted`},
 		{"penerima tamu unit", `SELECT count(*) FROM pm.unit_receiver_member m JOIN pm.unit_receiver x ON x.id = m.unit_receiver_id WHERE m.employee_id = $1 AND NOT x.is_deleted`},
+		{"nomor ekstensi (pemegang)", `SELECT count(*) FROM pm.phone_extension_holder h JOIN pm.phone_extension x ON x.id = h.phone_extension_id WHERE h.employee_id = $1 AND NOT x.is_deleted`},
+		{"sistem telepon (pengelola)", `SELECT count(DISTINCT x.id) FROM pm.phone_system_admin a JOIN pm.phone_system x ON x.id = a.phone_system_id WHERE a.employee_id = $1 AND NOT x.is_deleted`},
+		{"pengecualian direktori", `SELECT count(*) FROM pm.directory_exception WHERE employee_id = $1 AND NOT is_deleted`},
 	},
 	"approval_rule": {
 		{"delegasi", `SELECT count(*) FROM pm.delegation d JOIN pm.delegation_rule x ON x.delegation_id = d.id

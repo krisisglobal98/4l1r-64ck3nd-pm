@@ -50,6 +50,7 @@ import (
 	"alir.local/pm-service/internal/packaging"
 	"alir.local/pm-service/internal/partner"
 	"alir.local/pm-service/internal/paymentterm"
+	"alir.local/pm-service/internal/phone"
 	"alir.local/pm-service/internal/platform/access"
 	"alir.local/pm-service/internal/platform/codeprefix"
 	"alir.local/pm-service/internal/platform/config"
@@ -184,6 +185,20 @@ func run() error {
 	visitpurpose.ReadRoutes(mux, db)
 	receptionpost.ReadRoutes(mux, db)
 	unitreceiver.ReadRoutes(mux, db)
+	// Phone Extension: Sistem Telepon, Nomor Ekstensi (with its history), Kontak Layanan, Pengecualian Direktori, Alias
+	// Unit; favourites and correction reports live in ALIR_PHONE_SERVICE.
+	master.Routes(mux, "/pm/masters/phone-systems", phone.NewSystems(db))
+	master.Routes(mux, "/pm/masters/phone-extensions", phone.NewExtensions(db))
+	master.Routes(mux, "/pm/masters/service-contacts", phone.NewServiceContacts(db))
+	master.Routes(mux, "/pm/masters/directory-exceptions", phone.NewExceptions(db))
+	master.Routes(mux, "/pm/masters/unit-aliases", phone.NewUnitAliases(db))
+	phone.HistoryRoutes(mux, db)
+	phone.DirectoryRoutes(mux, db)
+	phone.ReviewRoutes(mux, db)
+	phone.ApprovalRoutes(mux, db)
+	phone.QualityRoutes(mux, db)
+	phone.ScopeRoutes(mux, db)
+	phone.PbxRoutes(mux, db)
 	orgctx.Routes(mux, db) // where the caller stands in the organisation (units, heads, scope, groups)
 	master.Routes(mux, "/pm/masters/incoterms", incoterm.New(db))
 	master.Routes(mux, "/pm/masters/containers", containertype.New(db))

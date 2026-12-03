@@ -54,6 +54,8 @@ var Prefixes = []struct {
 	{"archive_source", "Sumber Arsip", "MSA", 3}, {"archive_source_map", "Peta Klasifikasi Sumber", "MPA", 4},
 	{"visitor_type", "Jenis Tamu", "MJT", 3}, {"visit_purpose", "Tujuan Kunjungan", "MTU", 3},
 	{"reception_post", "Pos Penerimaan", "MPT", 3}, {"unit_receiver", "Penerima Tamu Unit", "MPU", 3},
+	{"phone_system", "Sistem Telepon", "MTL", 3}, {"phone_extension", "Nomor Ekstensi", "MNE", 4}, {"service_contact", "Kontak Layanan", "MKL", 3},
+	{"directory_exception", "Pengecualian Direktori", "MPD", 3}, {"unit_alias", "Alias Unit", "MAU", 3},
 }
 
 // Provisioner prepares each tenant once per process.
@@ -99,6 +101,9 @@ func (p *Provisioner) Ensure(ctx context.Context, tid string) error {
 			return err
 		}
 		if err := seedVisitor(ctx, p.DB); err != nil {
+			return err
+		}
+		if err := seedPhone(ctx, p.DB); err != nil {
 			return err
 		}
 		return seedNumbering(ctx, p.DB)

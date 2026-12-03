@@ -63,6 +63,10 @@ var Docs = []Doc{
 	{Key: "ff.receivablePayment", Name: "Receivables Payment", Module: "Freight Forwarding", Desc: "Pembayaran dari customer."},
 	{Key: "ff.payablePayment", Name: "Payables Payment", Module: "Freight Forwarding", Desc: "Pembayaran ke vendor."},
 	{Key: "ff.depositRefund", Name: "Refund Deposit", Module: "Freight Forwarding", Desc: "Pengembalian deposit customer."},
+	{Key: "phone.directoryException", Name: "Pengecualian Direktori", Module: "Phone Extension",
+		Desc: "Menyembunyikan karyawan dari direktori atau menghubunginya lewat ekstensi lain. Dengan persetujuan: berlaku setelah disetujui pemegang hak approve; Langsung final atau Draft: langsung berlaku."},
+	{Key: "phone.emergencyContact", Name: "Kontak Darurat", Module: "Phone Extension",
+		Desc: "Kontak Layanan bertanda darurat (mis. 118, Damkar, Security). Dengan persetujuan: tampil di direktori setelah disetujui; Langsung final atau Draft: langsung tampil."},
 }
 
 func docOf(key string) (Doc, bool) {

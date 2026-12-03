@@ -66,6 +66,11 @@ type ImportColumn struct {
 	Text bool
 }
 
+type importKey struct{}
+
+// Importing reports whether ctx saves a row of an Excel upload (a master that keeps a history names it as the source).
+func Importing(ctx context.Context) bool { b, _ := ctx.Value(importKey{}).(bool); return b }
+
 type ImportList struct {
 	Sheet  string
 	Header []string
@@ -362,6 +367,7 @@ func (s *Service[T, I]) importFile(ctx context.Context, data []byte, commit bool
 			}
 			if len(out.Problems) == 0 {
 				err := s.DB.Savepoint(ctx, func(ctx context.Context) error {
+					ctx = context.WithValue(ctx, importKey{}, true)
 					var t T
 					var err error
 					if code != "" {

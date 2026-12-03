@@ -142,6 +142,16 @@ var Forms = []Form{
 		{Key: "host", Label: "PIC atau unit tujuan", Group: "Kunjungan", Locked: true, Mode: Required},
 		{Key: "note", Label: "Catatan", Group: "Kunjungan", Mode: Show},
 	}},
+	// Phone Extension: what the contact card and the search results show of a person. Name and extension always show;
+	// the rest a company may hide (personal data is shown only as far as calling needs it).
+	{Key: "phone.card", Name: "Kartu Kontak", Module: "Phone Extension", Desc: "Data orang yang tampil di hasil pencarian dan kartu kontak direktori.", Fields: []Field{
+		{Key: "name", Label: "Nama", Group: "Orang", Locked: true, Mode: Required},
+		{Key: "jobTitle", Label: "Jabatan", Group: "Orang", Mode: Show},
+		{Key: "unit", Label: "Unit kerja", Group: "Orang", Mode: Show},
+		{Key: "email", Label: "Email kantor", Group: "Orang", Mode: Show},
+		{Key: "extension", Label: "Nomor ekstensi", Group: "Kontak", Locked: true, Mode: Required},
+		{Key: "location", Label: "Gedung, lantai, ruangan", Group: "Kontak", Mode: Show},
+	}},
 }
 
 // showHide: a read-only field (a column, a figure shown from another form) only shows or hides.

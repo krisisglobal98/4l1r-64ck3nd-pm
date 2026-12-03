@@ -37,7 +37,7 @@ type Input struct {
 }
 
 // Modules a parameter belongs to.
-var Modules = []string{"umum", "freight-forwarding", "finance", "hr", "visitor"}
+var Modules = []string{"umum", "freight-forwarding", "finance", "hr", "visitor", "phone"}
 
 // isoCodes checks a comma-separated list of 1..max currency ISO codes (3 letters, e.g. IDR,USD).
 func isoCodes(max int) func(string) string {
@@ -115,7 +115,36 @@ var Known = map[string]struct {
 		}
 		return ""
 	}},
+	// Phone Extension: months a unit's contacts stay verified (default 6); days a number given up waits before another
+	// extension takes it (default 30); the link scheme of the Hubungi button (default tel; sip, callto or a softphone's).
+	"PHONE_VERIFY_MONTHS": {"phone", func(v string) string {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err != nil || n < 1 || n > 36 {
+			return "Jumlah bulan 1–36."
+		}
+		return ""
+	}},
+	"PHONE_REUSE_COOLDOWN_DAYS": {"phone", func(v string) string {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err != nil || n < 0 || n > 365 {
+			return "Jumlah hari 0–365."
+		}
+		return ""
+	}},
+	// Days a PBX file's registration status stays shown on the extensions (default 7; older: not shown at all).
+	"PHONE_PBX_STATUS_DAYS": {"phone", func(v string) string {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err != nil || n < 1 || n > 90 {
+			return "Jumlah hari 1–90."
+		}
+		return ""
+	}},
+	"PHONE_CALL_SCHEME": {"phone", func(v string) string {
+		if !callScheme.MatchString(strings.TrimSpace(v)) {
+			return "Skema tautan huruf kecil tanpa titik dua, mis. tel, sip, atau callto."
+		}
+		return ""
+	}},
 }
+
+var callScheme = regexp.MustCompile(`^[a-z][a-z0-9+.-]{1,19}$`)
 
 var key = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
 

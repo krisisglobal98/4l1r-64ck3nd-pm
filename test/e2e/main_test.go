@@ -90,6 +90,13 @@ func reset() {
 		`DELETE FROM pm.exchange_rate`, `DELETE FROM pm.charge_code_rate`, `DELETE FROM pm.charge_code`, `DELETE FROM pm.company_bank_account`, `DELETE FROM pm.company_profile`, `DELETE FROM pm.system_parameter`, `DELETE FROM pm.form_setting`, `DELETE FROM pm.approval_setting`, `UPDATE pm.account SET parent_id = NULL`, `DELETE FROM pm.account`,
 		`DELETE FROM pm.business_partner_address`, `DELETE FROM pm.business_partner_contact`, `DELETE FROM pm.business_partner_bank_account`,
 		`DELETE FROM pm.business_partner`, `DELETE FROM pm.sales_person`,
+		// Phone Extension: everything a test made goes; the default system each company got is put back as seeded.
+		`DELETE FROM pm.phone_pbx_entry`, `DELETE FROM pm.phone_pbx_upload`,
+		`DELETE FROM pm.directory_exception`, `DELETE FROM pm.unit_alias`, `DELETE FROM pm.phone_extension_event`, `DELETE FROM pm.phone_extension_holder`,
+		`DELETE FROM pm.phone_extension`, `DELETE FROM pm.service_contact`, `DELETE FROM pm.phone_system_admin`, `DELETE FROM pm.phone_system_building`,
+		`DELETE FROM pm.phone_system WHERE created_by <> '` + systemID + `'`,
+		`UPDATE pm.phone_system SET is_default = true, is_active = true, is_deleted = false, deleted_at = NULL, deleted_by = NULL, main_number = NULL,
+		   ext_min_length = 3, ext_max_length = 5, name = 'Sistem Telepon Utama', updated_at = NULL, updated_by = NULL, version = 1`,
 		// Buku Tamu: posts and unit receivers go; the seeded kinds and purposes of the migrated tenant stay (as seeded).
 		`DELETE FROM pm.unit_receiver_member`, `DELETE FROM pm.unit_receiver`, `DELETE FROM pm.reception_post_officer`, `DELETE FROM pm.reception_post`,
 		`DELETE FROM pm.visit_purpose WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
