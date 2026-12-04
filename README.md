@@ -3,7 +3,7 @@
 Backend of Portal Master for the ALIR frontend (`../ALIR`). Go 1.25, PostgreSQL, standard library HTTP.
 It serves every master of **Organisasi & Approval**: Level Organisasi, Jenis Unit Operasional, Unit Organisasi
 (Struktur organisasi), Grade Jabatan, Jabatan, Posisi (Jabatan & pejabat), Aturan Approval, Delegasi and Approval
-Custom (Alur approval); and Karyawan with the Employee Management masters it uses (Status Kepegawaian, Jenjang
+Custom (Alur approval); and Karyawan with the Employee Management masters it uses (Jenis Hubungan Kerja, formerly Status Kepegawaian; Lokasi Kerja; Alasan Perubahan; Jenjang
 Pendidikan, Shift Kerja); and the global reference masters: **Keuangan & Pajak** (Mata Uang, Bank, Syarat
 Pembayaran, Jenis Pajak), **Geografi & Lokasi** (Negara, Kota) **Mitra Bisnis** (Mitra Bisnis, Tenaga Penjualan) and **Logistik & Pengiriman** (Incoterms, Jenis Kontainer, Kemasan,
 Satuan, Komoditas, Moda & Layanan) with Pelabuhan & Lokasi; Kurs, Kode Biaya and Rekening Bank Perusahaan
@@ -168,6 +168,13 @@ the JSON (see `migrations/000001_org_level.up.sql` and `internal/platform/record
   other masters refer to a level by its code.
 
 ## Rules worth knowing
+
+- **Karyawan and Employee Management.** System Parameter `EMPLOYEE_SOURCE` (`PM` default, `EM`) says where a company
+  keeps its employees. With `EM`, every change of Karyawan (create, update, delete, upload) is refused with 403
+  `EMPLOYEE_MANAGED_BY_EM` unless it comes with the Employee Management service's token (subject `access.ServiceEM`,
+  made by Authentication). Only that service sets `lifecycleState` (candidate, active, leaving, left) and `endDate`;
+  Status aktif follows the state. Otherwise the state follows Status aktif. The JSON key `nik` is the company's
+  employee number ("No. Induk Karyawan"), never the national identity number.
 - **Access:** every use case calls `access.Require(ctx, menu, action)`. The caller comes from the access token of
   the Authentication service (`PM_AUTH_MODE=jwt`, the default): EdDSA signature by a key of its JWKS
   (`PM_AUTH_JWKS_URL`), issuer `PM_AUTH_ISSUER`, audience `alir`, expiry; the grants travel in the token. No token:

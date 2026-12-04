@@ -20,6 +20,7 @@ import (
 	"alir.local/pm-service/internal/building"
 	"alir.local/pm-service/internal/calendargroup"
 	"alir.local/pm-service/internal/calendarsource"
+	"alir.local/pm-service/internal/changereason"
 	"alir.local/pm-service/internal/chargecode"
 	"alir.local/pm-service/internal/city"
 	"alir.local/pm-service/internal/coa"
@@ -34,6 +35,7 @@ import (
 	"alir.local/pm-service/internal/documenttype"
 	"alir.local/pm-service/internal/educationlevel"
 	"alir.local/pm-service/internal/employee"
+	"alir.local/pm-service/internal/employeedoctype"
 	"alir.local/pm-service/internal/employmentstatus"
 	"alir.local/pm-service/internal/exchangerate"
 	"alir.local/pm-service/internal/formsetting"
@@ -76,6 +78,7 @@ import (
 	"alir.local/pm-service/internal/visitortype"
 	"alir.local/pm-service/internal/visitpurpose"
 	"alir.local/pm-service/internal/workcalendar"
+	"alir.local/pm-service/internal/worklocation"
 	"alir.local/pm-service/internal/workshift"
 )
 
@@ -130,6 +133,10 @@ func run() error {
 	master.Routes(mux, "/pm/masters/delegations", delegation.New(db))
 	master.Routes(mux, "/pm/masters/custom-flows", customflow.New(db))
 	master.Routes(mux, "/pm/masters/employment-status", employmentstatus.New(db))
+	// Employee Management: Lokasi Kerja and Alasan Perubahan (employees' records are kept by ALIR_EM_SERVICE).
+	master.Routes(mux, "/pm/masters/work-locations", worklocation.New(db))
+	master.Routes(mux, "/pm/masters/change-reasons", changereason.New(db))
+	master.Routes(mux, "/pm/masters/employee-document-types", employeedoctype.New(db))
 	master.Routes(mux, "/pm/masters/education-levels", educationlevel.New(db))
 	master.Routes(mux, "/pm/masters/work-shifts", workshift.New(db))
 	master.Routes(mux, "/pm/masters/banks", bank.New(db))

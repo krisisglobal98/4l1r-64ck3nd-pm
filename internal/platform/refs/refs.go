@@ -54,8 +54,11 @@ var usage = map[string][]user{
 		{"klasifikasi di bawahnya", `SELECT count(*) FROM pm.archive_class WHERE parent_id = $1 AND NOT is_deleted`},
 		{"peta klasifikasi sumber", `SELECT count(*) FROM pm.archive_source_map WHERE archive_class_id = $1 AND NOT is_deleted`},
 	},
-	"archive_source":     {{"peta klasifikasi sumber", `SELECT count(*) FROM pm.archive_source_map WHERE archive_source_id = $1 AND NOT is_deleted`}},
-	"retention_schedule": {{"klasifikasi arsip", `SELECT count(*) FROM pm.archive_class WHERE retention_schedule_id = $1 AND NOT is_deleted`}},
+	"archive_source": {{"peta klasifikasi sumber", `SELECT count(*) FROM pm.archive_source_map WHERE archive_source_id = $1 AND NOT is_deleted`}},
+	"retention_schedule": {
+		{"klasifikasi arsip", `SELECT count(*) FROM pm.archive_class WHERE retention_schedule_id = $1 AND NOT is_deleted`},
+		{"jenis dokumen karyawan", `SELECT count(*) FROM pm.employee_document_type WHERE retention_schedule_id = $1 AND NOT is_deleted`},
+	},
 	"security_level": {
 		{"klasifikasi arsip", `SELECT count(*) FROM pm.archive_class WHERE security_level_id = $1 AND NOT is_deleted`},
 		{"peta klasifikasi sumber", `SELECT count(*) FROM pm.archive_source_map WHERE security_level_id = $1 AND NOT is_deleted`},
@@ -85,6 +88,7 @@ var usage = map[string][]user{
 		{"penerima tamu unit", `SELECT count(*) FROM pm.unit_receiver WHERE org_unit_id = $1 AND NOT is_deleted`},
 		{"nomor ekstensi", `SELECT count(*) FROM pm.phone_extension WHERE org_unit_id = $1 AND NOT is_deleted`},
 		{"alias unit", `SELECT count(*) FROM pm.unit_alias WHERE org_unit_id = $1 AND NOT is_deleted`},
+		{"lokasi kerja", `SELECT count(*) FROM pm.work_location WHERE org_unit_id = $1 AND NOT is_deleted`},
 	},
 	"grade": {
 		{"jabatan", `SELECT count(*) FROM pm.jabatan WHERE grade_id = $1 AND NOT is_deleted`},
@@ -99,6 +103,7 @@ var usage = map[string][]user{
 		{"approval custom", `SELECT count(DISTINCT f.id) FROM pm.custom_flow f JOIN pm.custom_flow_step s ON s.custom_flow_id = f.id
 			WHERE s.position_id = $1 AND NOT f.is_deleted`},
 	},
+	"work_location":     {{"karyawan", `SELECT count(*) FROM pm.employee WHERE work_location_id = $1 AND NOT is_deleted`}},
 	"employment_status": {{"karyawan", `SELECT count(*) FROM pm.employee WHERE employment_status_id = $1 AND NOT is_deleted`}},
 	"education_level":   {{"karyawan", `SELECT count(*) FROM pm.employee WHERE education_level_id = $1 AND NOT is_deleted`}},
 	"work_shift":        {{"karyawan", `SELECT count(*) FROM pm.employee WHERE work_shift_id = $1 AND NOT is_deleted`}},
@@ -126,6 +131,7 @@ var usage = map[string][]user{
 		{"alamat mitra bisnis", `SELECT count(DISTINCT x.id) FROM pm.business_partner x JOIN pm.business_partner_address a ON a.business_partner_id = x.id WHERE a.city_id = $1 AND NOT x.is_deleted`},
 		{"lokasi", `SELECT count(*) FROM pm.location WHERE city_id = $1 AND NOT is_deleted`},
 		{"gedung", `SELECT count(*) FROM pm.building WHERE city_id = $1 AND NOT is_deleted`},
+		{"lokasi kerja", `SELECT count(*) FROM pm.work_location WHERE city_id = $1 AND NOT is_deleted`},
 	},
 	"building": {
 		{"ruang rapat", `SELECT count(*) FROM pm.meeting_room WHERE building_id = $1 AND NOT is_deleted`},
@@ -134,6 +140,7 @@ var usage = map[string][]user{
 		{"kontak layanan", `SELECT count(*) FROM pm.service_contact WHERE building_id = $1 AND NOT is_deleted`},
 		{"sistem telepon", `SELECT count(DISTINCT s.id) FROM pm.phone_system s LEFT JOIN pm.phone_system_building b ON b.phone_system_id = s.id
 			LEFT JOIN pm.phone_system_admin a ON a.phone_system_id = s.id WHERE (b.building_id = $1 OR a.building_id = $1) AND NOT s.is_deleted`},
+		{"lokasi kerja", `SELECT count(DISTINCT l.id) FROM pm.work_location l JOIN pm.work_location_building b ON b.work_location_id = l.id WHERE b.building_id = $1 AND NOT l.is_deleted`},
 	},
 	"meeting_room":    {{"nomor ekstensi", `SELECT count(*) FROM pm.phone_extension WHERE meeting_room_id = $1 AND NOT is_deleted`}},
 	"reception_post":  {{"nomor ekstensi", `SELECT count(*) FROM pm.phone_extension WHERE reception_post_id = $1 AND NOT is_deleted`}},

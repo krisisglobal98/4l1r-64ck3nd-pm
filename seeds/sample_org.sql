@@ -132,12 +132,14 @@ UPDATE pm.unit_type t SET head_jabatan_id = j.id FROM (VALUES
 ) s (type_code, jabatan_code) JOIN pm.jabatan j ON j.code = s.jabatan_code AND NOT j.is_deleted
 WHERE t.code = s.type_code AND t.head_jabatan_id IS NULL;
 
-INSERT INTO pm.employment_status (code, name, is_permanent, contract_months, created_by) VALUES
-    ('PKWTT', 'Karyawan Tetap', true, 0, '00000000-0000-7000-8000-000000000000'),
-    ('PKWT', 'Karyawan Kontrak', false, 12, '00000000-0000-7000-8000-000000000000'),
-    ('PROB', 'Masa Percobaan', false, 3, '00000000-0000-7000-8000-000000000000'),
-    ('BHL', 'Buruh Harian Lepas', false, 0, '00000000-0000-7000-8000-000000000000'),
-    ('MAG', 'Magang', false, 6, '00000000-0000-7000-8000-000000000000')
+-- Jenis Hubungan Kerja. A probation period is a date of the employment (Employee Management), not a kind: PROB stays
+-- for the employees that still point to it, inactive.
+INSERT INTO pm.employment_status (code, name, category, is_permanent, contract_months, requires_end_date, is_active, created_by) VALUES
+    ('PKWTT', 'Karyawan Tetap', 'permanent', true, 0, false, true, '00000000-0000-7000-8000-000000000000'),
+    ('PKWT', 'Karyawan Kontrak', 'contract', false, 12, true, true, '00000000-0000-7000-8000-000000000000'),
+    ('PROB', 'Masa Percobaan', 'contract', false, 3, false, false, '00000000-0000-7000-8000-000000000000'),
+    ('BHL', 'Buruh Harian Lepas', 'daily', false, 0, false, true, '00000000-0000-7000-8000-000000000000'),
+    ('MAG', 'Magang', 'intern', false, 6, true, true, '00000000-0000-7000-8000-000000000000')
 ON CONFLICT (tenant_id, (lower(code))) DO NOTHING;
 INSERT INTO pm.education_level (code, name, rank, created_by) VALUES
     ('SD', 'Sekolah Dasar', 1, '00000000-0000-7000-8000-000000000000'),
@@ -161,8 +163,9 @@ INSERT INTO pm.bank (code, name, clearing_code, created_by) VALUES
     ('BRK', 'Bank Riau Kepri Syariah', '119', '00000000-0000-7000-8000-000000000000')
 ON CONFLICT (tenant_id, (lower(code))) DO NOTHING;
 
-INSERT INTO pm.employee (code, name, nik, join_date, employment_status_id, education_level_id, work_shift_id, bank_id, is_active, created_by)
-SELECT s.code, s.name, s.nik, s.join_date::date, st.id, ed.id, sh.id, bk.id, s.active, '00000000-0000-7000-8000-000000000000' FROM (VALUES
+INSERT INTO pm.employee (code, name, nik, join_date, employment_status_id, education_level_id, work_shift_id, bank_id, is_active, lifecycle_state, created_by)
+SELECT s.code, s.name, s.nik, s.join_date::date, st.id, ed.id, sh.id, bk.id, s.active, CASE WHEN s.active THEN 'active' ELSE 'left' END,
+    '00000000-0000-7000-8000-000000000000' FROM (VALUES
     ('E001', 'Ratna Wijaya', '102007', '2008-01-01', 'PKWTT', 'S1', 'NS', 'BRI', true),
     ('E002', 'Rudi Rahman', '102014', '2009-02-02', 'PKWTT', 'SMA', 'S1', 'MANDIRI', true),
     ('E003', 'Sari Hasibuan', '102021', '2010-03-03', 'PKWT', 'D3', 'NS', 'BNI', true),

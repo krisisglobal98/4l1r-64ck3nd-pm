@@ -500,7 +500,11 @@ func importRoutes[T, I any](mux *http.ServeMux, base string, s *Service[T, I]) {
 		return f.Write(w)
 	}))
 	mux.Handle("POST "+base+"/upload", httpx.Handler(func(w http.ResponseWriter, r *http.Request) error {
-		if _, err := access.Require(r.Context(), s.Spec.Menu, "upload"); err != nil {
+		u, err := access.Require(r.Context(), s.Spec.Menu, "upload")
+		if err != nil {
+			return err
+		}
+		if err := s.writable(r.Context(), u); err != nil {
 			return err
 		}
 		data, err := io.ReadAll(io.LimitReader(r.Body, maxFileSize+1))

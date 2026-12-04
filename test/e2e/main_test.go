@@ -81,6 +81,7 @@ func reset() {
 	ctx := context.Background()
 	for _, q := range []string{
 		`DELETE FROM pm.outbox`,
+		`DELETE FROM pm.work_location_building`,
 		`DELETE FROM pm.custom_flow_step`, `DELETE FROM pm.custom_flow`,
 		`DELETE FROM pm.delegation_rule`, `DELETE FROM pm.delegation`,
 		`DELETE FROM pm.approval_rule_band`, `DELETE FROM pm.approval_rule`,
@@ -109,6 +110,15 @@ func reset() {
 		`DELETE FROM pm.calendar_group_member`, `DELETE FROM pm.calendar_group`,
 		`DELETE FROM pm.meeting_room_amenity`, `DELETE FROM pm.meeting_room`, `DELETE FROM pm.room_amenity`, `DELETE FROM pm.building`,
 		`DELETE FROM pm.employee`, `DELETE FROM pm.employment_status`, `DELETE FROM pm.education_level`, `DELETE FROM pm.work_shift`, `DELETE FROM pm.bank`,
+		// Employee Management: work locations go; the seeded change reasons of the migrated tenant stay (as seeded).
+		`DELETE FROM pm.work_location`,
+		`DELETE FROM pm.change_reason WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
+		`UPDATE pm.change_reason SET is_active = true, is_deleted = false, deleted_at = NULL, deleted_by = NULL, valid_from = NULL, valid_to = NULL,
+		   updated_at = NULL, updated_by = NULL, version = 1`,
+		// The seeded document types of the migrated tenant stay too (as seeded).
+		`DELETE FROM pm.employee_document_type WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
+		`UPDATE pm.employee_document_type SET is_active = true, is_deleted = false, deleted_at = NULL, deleted_by = NULL, valid_from = NULL, valid_to = NULL,
+		   updated_at = NULL, updated_by = NULL, version = 1, retention_schedule_id = NULL, employment_type_codes = '{}', jabatan_codes = '{}'`,
 		// Reference masters: the standard rows of the migrated tenant stay (as seeded), everything else goes.
 		`DELETE FROM pm.commodity`, `DELETE FROM pm.location`,
 		`DELETE FROM pm.city`, `DELETE FROM pm.payment_term`, `DELETE FROM pm.tax_type`,
@@ -163,13 +173,15 @@ func reset() {
 		// Tenants other than the migrated one (the isolation suite) leave nothing behind.
 		`DELETE FROM pm.org_level WHERE tenant_id <> '` + tenantA + `'`, `DELETE FROM pm.unit_type WHERE tenant_id <> '` + tenantA + `'`,
 		`DELETE FROM pm.code_prefix WHERE tenant_id <> '` + tenantA + `'`,
-		`UPDATE pm.code_prefix SET last_number = 0, is_active = true WHERE code IN ('org_level', 'unit_type', 'org_unit', 'grade', 'jabatan', 'position', 'approval_rule', 'delegation', 'custom_flow', 'employment_status', 'education_level', 'work_shift', 'bank', 'employee', 'city', 'payment_term', 'tax_type', 'business_partner', 'sales_person', 'location', 'commodity', 'exchange_rate', 'charge_code', 'company_bank_account', 'building', 'room_amenity', 'meeting_room', 'holiday', 'calendar_group', 'retention_schedule', 'archive_class', 'archive_source', 'archive_source_map', 'reception_post', 'unit_receiver')`,
+		`UPDATE pm.code_prefix SET last_number = 0, is_active = true WHERE code IN ('org_level', 'unit_type', 'org_unit', 'grade', 'jabatan', 'position', 'approval_rule', 'delegation', 'custom_flow', 'employment_status', 'education_level', 'work_shift', 'bank', 'employee', 'city', 'payment_term', 'tax_type', 'business_partner', 'sales_person', 'location', 'commodity', 'exchange_rate', 'charge_code', 'company_bank_account', 'building', 'room_amenity', 'meeting_room', 'holiday', 'calendar_group', 'retention_schedule', 'archive_class', 'archive_source', 'archive_source_map', 'reception_post', 'unit_receiver', 'work_location')`,
 		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.security_level c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'security_level'`,
 		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.protection_category c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'protection_category'`,
 		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.work_calendar c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'work_calendar'`,
 		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.agenda_type c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'agenda_type'`,
 		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.visitor_type c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'visitor_type'`,
 		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.visit_purpose c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'visit_purpose'`,
+		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.change_reason c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'change_reason'`,
+		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.employee_document_type c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'employee_document_type'`,
 		// The seeded currencies and countries keep their numbers: the counter continues after them.
 		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.container_type c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'container_type'`,
 		`UPDATE pm.code_prefix p SET last_number = (SELECT count(*) FROM pm.packaging c WHERE c.tenant_id = p.tenant_id), is_active = true WHERE code = 'packaging'`,

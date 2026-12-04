@@ -136,6 +136,43 @@ var Known = map[string]struct {
 		}
 		return ""
 	}},
+	// Employee Management: where the company keeps its employees (PM: Portal Master's Karyawan is edited directly; EM:
+	// only Employee Management changes it); days a change may take effect in the past before only an HR manager may
+	// make it (default 31); days before a contract, probation or document ends that HR is reminded (default 30); the
+	// smallest group a report breaks down by gender or age (default 5).
+	"EMPLOYEE_SOURCE": {"hr", func(v string) string {
+		switch strings.ToUpper(strings.TrimSpace(v)) {
+		case "PM", "EM":
+			return ""
+		}
+		return "Nilai: PM (Karyawan diubah di Portal Master) atau EM (hanya lewat Employee Management)."
+	}},
+	"EM_RETRO_DAYS": {"hr", func(v string) string {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err != nil || n < 0 || n > 365 {
+			return "Jumlah hari 0–365."
+		}
+		return ""
+	}},
+	"EM_CONTRACT_REMIND_DAYS": {"hr", func(v string) string {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err != nil || n < 1 || n > 180 {
+			return "Jumlah hari 1–180."
+		}
+		return ""
+	}},
+	"EM_SMALL_GROUP": {"hr", func(v string) string {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err != nil || n < 1 || n > 50 {
+			return "Jumlah orang 1–50."
+		}
+		return ""
+	}},
+	// Years after an employee left before their personal data (K3/K4) is erased (decision E12: set once the company's
+	// JRA says so); 0 or absent keeps it.
+	"EM_PRIVATE_RETENTION_YEARS": {"hr", func(v string) string {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err != nil || n < 0 || n > 100 {
+			return "Jumlah tahun 0–100 (0: tidak dihapus otomatis)."
+		}
+		return ""
+	}},
 	"PHONE_CALL_SCHEME": {"phone", func(v string) string {
 		if !callScheme.MatchString(strings.TrimSpace(v)) {
 			return "Skema tautan huruf kecil tanpa titik dua, mis. tel, sip, atau callto."

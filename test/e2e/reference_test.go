@@ -42,10 +42,15 @@ func letters(n int64, size int) string {
 	return string(b)
 }
 
-// testCountry makes a country of its own (ISO codes no standard country uses: X?, X??).
+// testCountry makes a country of its own (ISO codes no standard country uses, the user-assigned ranges: X? for the
+// first 26, then QM–QZ; X?? for the three letters). 40 in one run at most.
 func testCountry(t testing.TB) map[string]any {
 	n := refSeq.Add(1)
-	return must(t, call(t, "POST", ctyBase, map[string]any{"name": "Negara Uji " + fmt.Sprint(n), "iso2": "X" + letters(n, 1), "iso3": "X" + letters(n, 2)}), 201).Obj
+	iso2 := "X" + letters(n, 1)
+	if n > 26 {
+		iso2 = "Q" + string(rune('M'+(n-27)%14))
+	}
+	return must(t, call(t, "POST", ctyBase, map[string]any{"name": "Negara Uji " + fmt.Sprint(n), "iso2": iso2, "iso3": "X" + letters(n, 2)}), 201).Obj
 }
 
 func TestReferencePositive(t *testing.T) {

@@ -21,7 +21,7 @@ func TestApprovalSetting(t *testing.T) {
 		l := must(t, call(t, "GET", asBase, nil), 200)
 		docs, _ := l.Obj["docs"].([]any)
 		modes, _ := l.Obj["modes"].([]any)
-		if len(docs) != 10 || len(modes) != 4 {
+		if len(docs) != 14 || len(modes) != 4 { // 8 Freight Forwarding, 4 Employee Management, 2 Phone Extension
 			t.Fatalf("list %s", trunc(l.Raw))
 		}
 		for _, x := range docs {

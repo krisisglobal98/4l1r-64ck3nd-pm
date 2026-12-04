@@ -1,6 +1,6 @@
 //go:build e2e
 
-// Karyawan and the Employee Management masters it uses (status kepegawaian, jenjang pendidikan, shift kerja, bank),
+// Karyawan and the Employee Management masters it uses (jenis hubungan kerja, jenjang pendidikan, shift kerja, bank),
 // and employees as holders, acting holders and delegates.
 package e2e
 
@@ -121,9 +121,9 @@ func TestEmployeesNegative(t *testing.T) {
 		{"EN05", wsBase, map[string]any{"name": "x", "start": "23:00", "end": "07:00"}, "night", "Shift yang berakhir di hari berikutnya harus ditandai shift malam."},
 		{"EN06", wsBase, map[string]any{"name": "x", "start": "07:00"}, "end", "Jam pulang wajib diisi."},
 		{"EN07", bkBase, map[string]any{"name": "x", "clearing": "ABC"}, "clearing", "Kode kliring berisi 3–7 angka, mis. 002."},
-		{"EN08", emBase, map[string]any{"name": "x", "nik": "12 34", "employmentStatusCode": st}, "nik", "NIK berisi huruf, angka, titik, garis miring, - atau _ tanpa spasi."},
-		{"EN09", emBase, map[string]any{"name": "x", "nik": nextNik()}, "employmentStatusCode", "Status kepegawaian wajib diisi."},
-		{"EN10", emBase, map[string]any{"name": "x", "nik": nextNik(), "employmentStatusCode": "NOPE"}, "employmentStatusCode", `Status kepegawaian "NOPE" tidak ditemukan.`},
+		{"EN08", emBase, map[string]any{"name": "x", "nik": "12 34", "employmentStatusCode": st}, "nik", "No. Induk Karyawan berisi huruf, angka, titik, garis miring, - atau _ tanpa spasi."},
+		{"EN09", emBase, map[string]any{"name": "x", "nik": nextNik()}, "employmentStatusCode", "Jenis hubungan kerja wajib diisi."},
+		{"EN10", emBase, map[string]any{"name": "x", "nik": nextNik(), "employmentStatusCode": "NOPE"}, "employmentStatusCode", `Jenis hubungan kerja "NOPE" tidak ditemukan.`},
 		{"EN11", emBase, map[string]any{"name": "x", "nik": nextNik(), "employmentStatusCode": st, "workShiftCode": "NOPE"}, "workShiftCode", `Shift "NOPE" tidak ditemukan.`},
 		{"EN12", emBase, map[string]any{"name": "x", "nik": nextNik(), "employmentStatusCode": st, "joinDate": "2026-02-30"}, "joinDate", "Tanggal masuk bukan tanggal yang sah (format YYYY-MM-DD)."},
 	}
@@ -156,7 +156,7 @@ func TestEmployeesNegative(t *testing.T) {
 	t.Run("EN13 one live employee per NIK, any case", func(t *testing.T) {
 		nik := nextNik()
 		must(t, call(t, "POST", emBase, map[string]any{"name": "Satu", "nik": nik, "employmentStatusCode": st}), 201)
-		if r := call(t, "POST", emBase, map[string]any{"name": "Dua", "nik": strings.ToLower(nik), "employmentStatusCode": st}); want(t, r, 422) && r.problem("nik") != fmt.Sprintf("NIK %s sudah dipakai Satu.", strings.ToLower(nik)) {
+		if r := call(t, "POST", emBase, map[string]any{"name": "Dua", "nik": strings.ToLower(nik), "employmentStatusCode": st}); want(t, r, 422) && r.problem("nik") != fmt.Sprintf("No. Induk Karyawan %s sudah dipakai Satu.", strings.ToLower(nik)) {
 			t.Errorf("got %s", r.Raw)
 		}
 	})

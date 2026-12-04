@@ -28,11 +28,11 @@ func TestGlobalMasterGuard(t *testing.T) {
 			t.Errorf("delete: %v", err)
 		}
 	}
-	if err := s.writable(access.User{Platform: true}); err != nil {
+	if err := s.writable(context.Background(), access.User{Platform: true}); err != nil {
 		t.Errorf("the platform administrator writes: %v", err)
 	}
 	s.Spec.Global = false
-	if err := s.writable(access.User{Full: true}); err != nil {
+	if err := s.writable(context.Background(), access.User{Full: true}); err != nil {
 		t.Errorf("a tenant master: %v", err)
 	}
 }

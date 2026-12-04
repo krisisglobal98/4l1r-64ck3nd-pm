@@ -1,8 +1,12 @@
-// Package employmentstatus is the master "Status Kepegawaian" (Employee Management, menu pm.employmentStatus).
+// Package employmentstatus is the master "Jenis Hubungan Kerja" (Employee Management, menu pm.employmentStatus; called
+// Status Kepegawaian until stage 0 of Employee Management): the kinds of employment — permanent (PKWTT), fixed-term
+// (PKWT), daily, internship, outsourced. A probation period is a date of the employment, not a kind; the lifecycle
+// (candidate, active, leaving, left) is Employee Management's.
 package employmentstatus
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 
@@ -13,45 +17,64 @@ import (
 	"alir.local/pm-service/internal/platform/record"
 )
 
+// Categories of employment.
+var Categories = []string{"permanent", "contract", "daily", "intern", "outsourced"}
+
+// CategoryLabels name the categories as the form shows them.
+var CategoryLabels = map[string]string{"permanent": "Tetap (PKWTT)", "contract": "Kontrak (PKWT)", "daily": "Harian lepas",
+	"intern": "Magang", "outsourced": "Alih daya"}
+
 type Status struct {
 	record.Base
-	Permanent      bool `json:"permanent"`
-	ContractMonths int  `json:"contractMonths"` // 0 = no fixed term
+	Category        string `json:"category"`
+	Permanent       bool   `json:"permanent"`      // read only: category permanent
+	ContractMonths  int    `json:"contractMonths"` // 0 = no fixed term
+	RequiresEndDate bool   `json:"requiresEndDate"`
 }
 
 type Input struct {
 	record.Input
-	Permanent      bool
-	ContractMonths int
+	Category        string
+	ContractMonths  int
+	RequiresEndDate bool
 }
 
 func Parse(v record.Values) (Input, record.Problems) {
 	var p record.Problems
 	in := Input{Input: record.ParseInput(v, &p)}
-	in.Permanent = record.Bool(v, "permanent", "Karyawan tetap", false, &p)
+	// Older clients send only "permanent": it still picks the category.
+	def := "contract"
+	if record.Bool(v, "permanent", "Karyawan tetap", false, &p) {
+		def = "permanent"
+	}
+	in.Category = record.ChoiceOr(v, "category", "Kategori", Categories, def, &p)
 	if n := record.OptionalInt(v, "contractMonths", "Lama kontrak (bulan)", 0, &p); n != nil {
 		in.ContractMonths = *n
 	}
+	in.RequiresEndDate = record.Bool(v, "requiresEndDate", "Wajib tanggal akhir", in.Category == "contract", &p)
 	switch {
 	case p.Has("contractMonths"):
 	case in.ContractMonths > 120:
 		p.Add("contractMonths", "Lama kontrak (bulan) paling banyak 120.")
-	case in.Permanent && in.ContractMonths > 0:
+	case in.Category == "permanent" && in.ContractMonths > 0:
 		p.Add("contractMonths", "Karyawan tetap tidak punya lama kontrak; isi 0.")
+	}
+	if in.Category == "permanent" && in.RequiresEndDate && !p.Has("requiresEndDate") {
+		p.Add("requiresEndDate", fmt.Sprintf("Hubungan kerja %s tidak punya tanggal akhir.", CategoryLabels["permanent"]))
 	}
 	return in, p
 }
 
 func values(x Status) record.Values {
 	v := record.ValuesOf(x.Base)
-	v["permanent"], v["contractMonths"] = x.Permanent, x.ContractMonths
+	v["category"], v["contractMonths"], v["requiresEndDate"] = x.Category, x.ContractMonths, x.RequiresEndDate
 	return v
 }
 
 func New(db *database.DB) *master.Service[Status, Input] {
 	return &master.Service[Status, Input]{
 		Spec: master.Spec[Status, Input]{
-			Menu: "pm.employmentStatus", Table: "employment_status", Noun: "Status kepegawaian",
+			Menu: "pm.employmentStatus", Table: "employment_status", Noun: "Jenis hubungan kerja",
 			Base: func(x *Status) *record.Base { return &x.Base }, Values: values, Parse: Parse,
 			SetCode: func(in *Input, c string) { in.Code = c },
 		},
@@ -61,11 +84,11 @@ func New(db *database.DB) *master.Service[Status, Input] {
 
 type repo struct{ db *database.DB }
 
-var cols = record.Columns + `, is_permanent, contract_months`
+var cols = record.Columns + `, category, is_permanent, contract_months, requires_end_date`
 
 func scan(row pgx.Row) (Status, error) {
 	var x Status
-	return x, x.Scan(row, &x.Permanent, &x.ContractMonths)
+	return x, x.Scan(row, &x.Category, &x.Permanent, &x.ContractMonths, &x.RequiresEndDate)
 }
 
 func (r repo) List(ctx context.Context) ([]Status, error) {
@@ -82,14 +105,16 @@ func (r repo) Get(ctx context.Context, code string, forUpdate bool) (Status, err
 
 func (r repo) Insert(ctx context.Context, in Input, actor string) (Status, error) {
 	return master.One(ctx, r.db, scan, `INSERT INTO pm.employment_status (code, name, description, is_active, valid_from, valid_to, created_by,
-		is_permanent, contract_months) VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $9) RETURNING `+cols,
-		in.Code, in.Name, in.Description, in.Active, in.ValidFrom, in.ValidTo, actor, in.Permanent, in.ContractMonths)
+		category, is_permanent, contract_months, requires_end_date) VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $11, $9, $10) RETURNING `+cols,
+		in.Code, in.Name, in.Description, in.Active, in.ValidFrom, in.ValidTo, actor, in.Category, in.ContractMonths, in.RequiresEndDate, in.Category == "permanent")
 }
 
 func (r repo) Update(ctx context.Context, id string, in Input, actor string) (Status, error) {
 	return master.One(ctx, r.db, scan, `UPDATE pm.employment_status SET name = $2, description = $3, is_active = $4, valid_from = $5::date,
-		valid_to = $6::date, is_permanent = $7, contract_months = $8, updated_at = now(), updated_by = $9, version = version + 1
-		WHERE id = $1 AND NOT is_deleted RETURNING `+cols, id, in.Name, in.Description, in.Active, in.ValidFrom, in.ValidTo, in.Permanent, in.ContractMonths, actor)
+		valid_to = $6::date, category = $7, is_permanent = $11, contract_months = $8, requires_end_date = $10, updated_at = now(),
+		updated_by = $9, version = version + 1
+		WHERE id = $1 AND NOT is_deleted RETURNING `+cols, id, in.Name, in.Description, in.Active, in.ValidFrom, in.ValidTo, in.Category, in.ContractMonths, actor,
+		in.RequiresEndDate, in.Category == "permanent")
 }
 
 func (r repo) SoftDelete(ctx context.Context, id, actor string) error {

@@ -29,6 +29,13 @@ type User struct {
 	OrgScope string
 }
 
+// ServiceEM is the subject of the Employee Management service's token (made by the Authentication service for one
+// company at a time). No person's id can be it: people get UUIDv7 ids.
+const ServiceEM = "00000000-0000-7000-8000-000000000e01"
+
+// IsService reports whether u is the service with the given subject.
+func IsService(u User, id string) bool { return u.ID == id }
+
 type ctxKey struct{}
 
 func WithUser(ctx context.Context, u User) context.Context {
@@ -80,6 +87,11 @@ func DefaultUser(id, username, tenantID string) func(http.Handler) http.Handler 
 				u.Employee = h
 			}
 			u.OrgScope = r.Header.Get("X-Org-Scope")
+			// X-Act-Service: em stands in for the Employee Management service's token (the e2e suite checks the
+			// Karyawan lock with it).
+			if r.Header.Get("X-Act-Service") == "em" {
+				u.ID, u.Username = ServiceEM, "svc-em"
+			}
 			// X-Act-Grants: "<menu>=<action>,<action>;<menu>=…" narrows the caller to those grants (the e2e suite checks
 			// rights such as approve with it). It can only narrow access: this mode already gives everyone everything.
 			if h := r.Header.Get("X-Act-Grants"); h != "" {

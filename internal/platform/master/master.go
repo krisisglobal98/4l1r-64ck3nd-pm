@@ -60,6 +60,9 @@ type Spec[T, I any] struct {
 	// row per tenant. Every company reads it; only the installation's administrator (platform) adds or changes a
 	// record, and none is deleted (deactivate instead: any company may use it, which no one company can see).
 	Global bool
+	// Locked refuses every change (create, update, delete, upload) for a reason of the whole master at that moment,
+	// e.g. Karyawan while Employee Management keeps the company's employees. Optional.
+	Locked func(ctx context.Context, u access.User) error
 }
 
 // errGlobalWrite / errGlobalDelete refuse changes to a global master.
@@ -68,10 +71,14 @@ var (
 	errGlobalDelete = apperr.Conflict("GLOBAL_MASTER", "Data referensi global tidak dapat dihapus karena dapat dipakai perusahaan mana pun; nonaktifkan saja.")
 )
 
-// writable checks a create or change of a global master is the platform administrator's.
-func (s *Service[T, I]) writable(u access.User) error {
+// writable checks a create or change of a global master is the platform administrator's, and that the master is
+// not locked.
+func (s *Service[T, I]) writable(ctx context.Context, u access.User) error {
 	if s.Spec.Global && !u.Platform {
 		return errGlobalWrite
+	}
+	if s.Spec.Locked != nil {
+		return s.Spec.Locked(ctx, u)
 	}
 	return nil
 }
@@ -109,7 +116,7 @@ func (s *Service[T, I]) Create(ctx context.Context, body record.Values) (T, erro
 	if err != nil {
 		return saved, err
 	}
-	if err := s.writable(u); err != nil {
+	if err := s.writable(ctx, u); err != nil {
 		return saved, err
 	}
 	err = s.DB.InTx(ctx, func(ctx context.Context) error {
@@ -145,7 +152,7 @@ func (s *Service[T, I]) Update(ctx context.Context, code string, body record.Val
 	if err != nil {
 		return saved, err
 	}
-	if err := s.writable(u); err != nil {
+	if err := s.writable(ctx, u); err != nil {
 		return saved, err
 	}
 	if !record.LookupKey(code) {
@@ -193,6 +200,11 @@ func (s *Service[T, I]) Delete(ctx context.Context, code string) error {
 	}
 	if s.Spec.Global {
 		return errGlobalDelete
+	}
+	if s.Spec.Locked != nil {
+		if err := s.Spec.Locked(ctx, u); err != nil {
+			return err
+		}
 	}
 	if !record.LookupKey(code) {
 		return apperr.NotFound()
