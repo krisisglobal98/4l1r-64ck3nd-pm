@@ -309,6 +309,9 @@ var Numberings = []struct{ DocType, Name, Module, Pattern, Reset, Scope string }
 	{"ARS", "Nomor Arsip", "e-archive", "ARS/{KLAS}/{YYYY}/{SEQ:5}", "yearly", "class"},
 	// Buku Tamu: one counter for the company; a company may count per building instead (scope building, token {GDG}).
 	{"VIS.VISIT", "Kunjungan Tamu", "visitor", "VIS/{SEQ:4}/{MM}/{YY}", "monthly", "global"},
+	// Employee Self Service: the letters of Layanan HR (Jenis Layanan Karyawan names the format of each).
+	{"ESS.SKK", "Surat Keterangan Kerja", "employee-self-service", "SKK/HR/{SEQ:4}/{MM}/{YYYY}", "monthly", "global"},
+	{"ESS.SKP", "Surat Keterangan Penghasilan", "employee-self-service", "SKP/HR/{SEQ:4}/{MM}/{YYYY}", "monthly", "global"},
 }
 
 // seedNumbering adds the standard patterns whose document type the tenant has none of yet.

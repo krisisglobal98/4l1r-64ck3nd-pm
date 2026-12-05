@@ -58,6 +58,7 @@ var Prefixes = []struct {
 	{"directory_exception", "Pengecualian Direktori", "MPD", 3}, {"unit_alias", "Alias Unit", "MAU", 3},
 	{"work_location", "Lokasi Kerja", "MLP", 3}, {"change_reason", "Alasan Perubahan", "MAL", 3},
 	{"employee_document_type", "Jenis Dokumen Karyawan", "MDK", 3},
+	{"employee_service_type", "Jenis Layanan Karyawan", "MLY", 3}, {"employee_service_team", "Tim Layanan Karyawan", "MTY", 3},
 }
 
 // Provisioner prepares each tenant once per process.

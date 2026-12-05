@@ -36,6 +36,7 @@ import (
 	"alir.local/pm-service/internal/educationlevel"
 	"alir.local/pm-service/internal/employee"
 	"alir.local/pm-service/internal/employeedoctype"
+	"alir.local/pm-service/internal/employeeservice"
 	"alir.local/pm-service/internal/employmentstatus"
 	"alir.local/pm-service/internal/exchangerate"
 	"alir.local/pm-service/internal/formsetting"
@@ -137,6 +138,9 @@ func run() error {
 	master.Routes(mux, "/pm/masters/work-locations", worklocation.New(db))
 	master.Routes(mux, "/pm/masters/change-reasons", changereason.New(db))
 	master.Routes(mux, "/pm/masters/employee-document-types", employeedoctype.New(db))
+	// Employee Self Service: the catalog of services and the HR teams that work them (requests in ALIR_ESS_SERVICE).
+	master.Routes(mux, "/pm/masters/employee-service-types", employeeservice.New(db))
+	master.Routes(mux, "/pm/masters/employee-service-teams", employeeservice.NewTeams(db))
 	master.Routes(mux, "/pm/masters/education-levels", educationlevel.New(db))
 	master.Routes(mux, "/pm/masters/work-shifts", workshift.New(db))
 	master.Routes(mux, "/pm/masters/banks", bank.New(db))

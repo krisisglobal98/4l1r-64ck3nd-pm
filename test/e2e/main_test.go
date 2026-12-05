@@ -119,6 +119,10 @@ func reset() {
 		`DELETE FROM pm.employee_document_type WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
 		`UPDATE pm.employee_document_type SET is_active = true, is_deleted = false, deleted_at = NULL, deleted_by = NULL, valid_from = NULL, valid_to = NULL,
 		   updated_at = NULL, updated_by = NULL, version = 1, retention_schedule_id = NULL, employment_type_codes = '{}', jabatan_codes = '{}'`,
+		// Employee Self Service: the seeded catalog and central team of the migrated tenant stay (as seeded).
+		`DELETE FROM pm.employee_service_type WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
+		`DELETE FROM pm.employee_service_team WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
+		`UPDATE pm.employee_service_team SET member_codes = '{}', work_location_codes = '{}', is_active = true, is_deleted = false, deleted_at = NULL, deleted_by = NULL, version = 1`,
 		// Reference masters: the standard rows of the migrated tenant stay (as seeded), everything else goes.
 		`DELETE FROM pm.commodity`, `DELETE FROM pm.location`,
 		`DELETE FROM pm.city`, `DELETE FROM pm.payment_term`, `DELETE FROM pm.tax_type`,

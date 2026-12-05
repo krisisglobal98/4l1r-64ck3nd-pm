@@ -103,10 +103,20 @@ var usage = map[string][]user{
 		{"approval custom", `SELECT count(DISTINCT f.id) FROM pm.custom_flow f JOIN pm.custom_flow_step s ON s.custom_flow_id = f.id
 			WHERE s.position_id = $1 AND NOT f.is_deleted`},
 	},
-	"work_location":     {{"karyawan", `SELECT count(*) FROM pm.employee WHERE work_location_id = $1 AND NOT is_deleted`}},
-	"employment_status": {{"karyawan", `SELECT count(*) FROM pm.employee WHERE employment_status_id = $1 AND NOT is_deleted`}},
-	"education_level":   {{"karyawan", `SELECT count(*) FROM pm.employee WHERE education_level_id = $1 AND NOT is_deleted`}},
-	"work_shift":        {{"karyawan", `SELECT count(*) FROM pm.employee WHERE work_shift_id = $1 AND NOT is_deleted`}},
+	"work_location": {
+		{"karyawan", `SELECT count(*) FROM pm.employee WHERE work_location_id = $1 AND NOT is_deleted`},
+		{"tim layanan karyawan", `SELECT count(*) FROM pm.employee_service_team t, pm.work_location w WHERE w.id = $1 AND NOT t.is_deleted
+			AND EXISTS (SELECT 1 FROM unnest(t.work_location_codes) c WHERE lower(c) = lower(w.code))`},
+		{"jenis layanan karyawan", `SELECT count(*) FROM pm.employee_service_type t, pm.work_location w WHERE w.id = $1 AND NOT t.is_deleted
+			AND EXISTS (SELECT 1 FROM unnest(t.work_location_codes) c WHERE lower(c) = lower(w.code))`},
+	},
+	"employment_status": {
+		{"karyawan", `SELECT count(*) FROM pm.employee WHERE employment_status_id = $1 AND NOT is_deleted`},
+		{"jenis layanan karyawan", `SELECT count(*) FROM pm.employee_service_type t, pm.employment_status x WHERE x.id = $1 AND NOT t.is_deleted
+			AND EXISTS (SELECT 1 FROM unnest(t.employment_type_codes) c WHERE lower(c) = lower(x.code))`},
+	},
+	"education_level": {{"karyawan", `SELECT count(*) FROM pm.employee WHERE education_level_id = $1 AND NOT is_deleted`}},
+	"work_shift":      {{"karyawan", `SELECT count(*) FROM pm.employee WHERE work_shift_id = $1 AND NOT is_deleted`}},
 	"bank": {
 		{"karyawan", `SELECT count(*) FROM pm.employee WHERE bank_id = $1 AND NOT is_deleted`},
 		{"rekening mitra bisnis", `SELECT count(DISTINCT x.id) FROM pm.business_partner x JOIN pm.business_partner_bank_account a ON a.business_partner_id = x.id WHERE a.bank_id = $1 AND NOT x.is_deleted`},
@@ -169,6 +179,8 @@ var usage = map[string][]user{
 		{"nomor ekstensi (pemegang)", `SELECT count(*) FROM pm.phone_extension_holder h JOIN pm.phone_extension x ON x.id = h.phone_extension_id WHERE h.employee_id = $1 AND NOT x.is_deleted`},
 		{"sistem telepon (pengelola)", `SELECT count(DISTINCT x.id) FROM pm.phone_system_admin a JOIN pm.phone_system x ON x.id = a.phone_system_id WHERE a.employee_id = $1 AND NOT x.is_deleted`},
 		{"pengecualian direktori", `SELECT count(*) FROM pm.directory_exception WHERE employee_id = $1 AND NOT is_deleted`},
+		{"tim layanan karyawan", `SELECT count(*) FROM pm.employee_service_team t, pm.employee e WHERE e.id = $1 AND NOT t.is_deleted
+			AND EXISTS (SELECT 1 FROM unnest(t.member_codes) c WHERE lower(c) = lower(e.code))`},
 	},
 	"approval_rule": {
 		{"delegasi", `SELECT count(*) FROM pm.delegation d JOIN pm.delegation_rule x ON x.delegation_id = d.id
