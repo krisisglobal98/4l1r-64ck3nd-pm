@@ -234,7 +234,7 @@ func run() error {
 	}
 	srv := &http.Server{
 		Addr: ":" + cfg.Port,
-		Handler: httpx.Chain(mux, reqid.Middleware, httpx.Recover, httpx.Logging, httpx.JSONErrors, caller,
+		Handler: httpx.Chain(mux, reqid.Middleware, httpx.Gzip, httpx.Recover, httpx.Logging, httpx.JSONErrors, caller,
 			db.TenantScope(access.TenantOf), (&tenant.Provisioner{DB: db}).Middleware),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
