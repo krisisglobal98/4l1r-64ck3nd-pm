@@ -6,13 +6,19 @@ package taxtype
 
 import (
 	"context"
+	"errors"
 	"math"
+	"net/http"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"alir.local/pm-service/internal/platform/access"
+	"alir.local/pm-service/internal/platform/apperr"
 	"alir.local/pm-service/internal/platform/codeprefix"
 	"alir.local/pm-service/internal/platform/database"
+	"alir.local/pm-service/internal/platform/httpx"
 	"alir.local/pm-service/internal/platform/master"
 	"alir.local/pm-service/internal/platform/outbox"
 	"alir.local/pm-service/internal/platform/record"
@@ -133,4 +139,63 @@ func (r repo) Update(ctx context.Context, id string, in Input, actor string) (Ta
 
 func (r repo) SoftDelete(ctx context.Context, id, actor string) error {
 	return master.SoftDelete(ctx, r.db, "tax_type", id, actor)
+}
+
+// On is the tax of the same kind as code (the same Kode pajak, else name, and category) valid on date: tariffs change
+// by period (PPN 1: 10% x DPP 10% until 31 Mar 2022, 11% x 10% from 1 Apr 2022), each period its own record with
+// Berlaku dari/sampai. Without one valid then, the tax type of code itself.
+func On(ctx context.Context, db *database.DB, code, date string) (TaxType, error) {
+	r := repo{db}
+	x, err := r.Get(ctx, code, false)
+	if err != nil {
+		return x, err
+	}
+	if (x.ValidFrom == nil || *x.ValidFrom <= date) && (x.ValidTo == nil || *x.ValidTo >= date) {
+		return x, nil
+	}
+	kind := x.Name
+	if x.TaxCode != nil && *x.TaxCode != "" {
+		kind = *x.TaxCode
+	}
+	y, err := master.One(ctx, db, scan, `SELECT `+cols+` FROM pm.tax_type WHERE NOT is_deleted AND category = $1
+		AND lower(coalesce(nullif(tax_code, ''), name)) = lower($2)
+		AND (valid_from IS NULL OR valid_from <= $3::date) AND (valid_to IS NULL OR valid_to >= $3::date)
+		ORDER BY valid_from DESC NULLS LAST, code LIMIT 1`, x.Category, kind, date)
+	if errors.Is(err, master.ErrNotFound) {
+		return x, nil
+	}
+	return y, err
+}
+
+// Routes registers the master and GET <base>/lookup?code=MPJ001&date=YYYY-MM-DD: the tax of code's kind valid on
+// the date (date: today in UTC).
+func Routes(mux *http.ServeMux, base string, db *database.DB) {
+	mux.Handle("GET "+base+"/lookup", httpx.Handler(func(w http.ResponseWriter, r *http.Request) error {
+		if _, err := access.Require(r.Context(), "pm.taxType", "read"); err != nil {
+			return err
+		}
+		code, date := r.URL.Query().Get("code"), r.URL.Query().Get("date")
+		if date == "" {
+			date = time.Now().UTC().Format(time.DateOnly)
+		}
+		var p record.Problems
+		if code == "" || !record.LookupKey(code) {
+			p.Add("code", "Kode jenis pajak wajib diisi, mis. code=MPJ001.")
+		}
+		if _, err := time.Parse(time.DateOnly, date); err != nil {
+			p.Add("date", "Tanggal berformat YYYY-MM-DD.")
+		}
+		if len(p) > 0 {
+			return apperr.Validation(p)
+		}
+		x, err := On(r.Context(), db, code, date)
+		if errors.Is(err, master.ErrNotFound) {
+			return apperr.NotFound()
+		}
+		if err != nil {
+			return err
+		}
+		return httpx.JSON(w, http.StatusOK, x)
+	}))
+	master.Routes(mux, base, New(db))
 }

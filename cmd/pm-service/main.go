@@ -156,7 +156,7 @@ func run() error {
 	master.Routes(mux, "/pm/masters/countries", country.New(db))
 	master.Routes(mux, "/pm/masters/cities", city.New(db))
 	master.Routes(mux, "/pm/masters/payment-terms", paymentterm.New(db))
-	master.Routes(mux, "/pm/masters/tax-types", taxtype.New(db))
+	taxtype.Routes(mux, "/pm/masters/tax-types", db)
 	// Mitra Bisnis
 	master.Routes(mux, "/pm/masters/sales-persons", salesperson.New(db))
 	master.Routes(mux, "/pm/masters/business-partners", partner.New(db))
