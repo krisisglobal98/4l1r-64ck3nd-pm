@@ -11,7 +11,7 @@ import (
 // GroupLabels / BasisLabels name the choices as the form and the Excel template show them.
 var (
 	GroupLabels = map[string]string{"freight": "Freight", "origin": "Biaya asal (origin)", "destination": "Biaya tujuan (destination)", "customs": "Kepabeanan",
-		"trucking": "Trucking", "warehouse": "Gudang", "document": "Dokumen", "insurance": "Asuransi", "surcharge": "Surcharge", "other": "Lainnya"}
+		"trucking": "Trucking", "warehouse": "Gudang", "document": "Dokumen", "insurance": "Asuransi", "surcharge": "Surcharge", "input_vat": "PPN Masukan", "other": "Lainnya"}
 	BasisLabels = map[string]string{"shipment": "Per pengiriman", "container": "Per kontainer", "teu": "Per TEU", "kg": "Per kg", "ton": "Per ton",
 		"cbm": "Per CBM", "wm": "Per W/M", "document": "Per dokumen", "day": "Per hari", "percent": "Persen (%)"}
 )

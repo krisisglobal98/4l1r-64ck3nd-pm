@@ -26,7 +26,7 @@ import (
 )
 
 var (
-	Groups = []string{"freight", "origin", "destination", "customs", "trucking", "warehouse", "document", "insurance", "surcharge", "other"}
+	Groups = []string{"freight", "origin", "destination", "customs", "trucking", "warehouse", "document", "insurance", "surcharge", "input_vat", "other"}
 	Bases  = []string{"shipment", "container", "teu", "kg", "ton", "cbm", "wm", "document", "day", "percent"}
 )
 
