@@ -19,7 +19,8 @@ func importSpec(_ *database.DB) *master.Import {
 		Columns: master.Columns([]master.ImportColumn{
 			master.CodeColumn("MTP001"),
 			master.NameColumn("Nama Syarat", "Net 30"),
-			{Header: "Jumlah Hari", Key: "days", Required: true, Convert: master.Integer, Hint: "0–365. 0 berarti tunai / memakai hari bawaan System Parameter.", Example: "30", Width: 12},
+			{Header: "Jumlah Bulan", Key: "months", Convert: master.Integer, Hint: "0–24, bulan kalender (1 bulan dari 18 Agu = 18 Sep). Kosong berarti 0.", Example: "0", Width: 12},
+			{Header: "Jumlah Hari", Key: "days", Required: true, Convert: master.Integer, Hint: "0–365, setelah bulan. Bulan dan hari 0 berarti tunai / memakai hari bawaan System Parameter.", Example: "30", Width: 12},
 			{Header: "Dihitung Dari", Key: "basis", Choices: master.Labels(Bases, BasisLabels), Convert: master.ByLabel(BasisLabels), Hint: "Kosong berarti Tanggal invoice.", Example: "Tanggal invoice", Width: 22},
 			{Header: "Uang Muka (%)", Key: "downPaymentPct", Convert: master.Number, Hint: "0–100; isi 30 untuk 30%.", Example: "0", Width: 12},
 			{Header: "Berlaku Untuk", Key: "appliesTo", Choices: master.Labels([]string{"both", "customer", "vendor"}, AppliesLabels), Convert: master.ByLabel(AppliesLabels), Hint: "Kosong berarti Customer dan vendor.", Example: "Customer dan vendor", Width: 20},
