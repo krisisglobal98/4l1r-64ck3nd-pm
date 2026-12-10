@@ -101,6 +101,16 @@ var Known = map[string]struct {
 	// The company's currencies (ISO codes of Mata Uang): BASE_CURRENCY is the bookkeeping one (profit in one currency,
 	// "setara IDR"); ALLOWED_CURRENCIES the ones its documents use (a short list shows as buttons; empty: every active
 	// currency); DEFAULT_CURRENCY the one a new line starts in.
+	// Where a company's daily USD rate comes from, besides its users: TIDAK_AKTIF (default: entered by hand),
+	// EXCHANGERATE_API (market rate; commercial conversion allowed with the attribution "Rates By Exchange Rate API"),
+	// BI_JISDOR (Bank Indonesia's JISDOR page; only for a company that has made sure of its right to use it).
+	"EXCHANGE_RATE_SOURCE": {"umum", func(v string) string {
+		switch strings.ToUpper(strings.TrimSpace(v)) {
+		case "TIDAK_AKTIF", "EXCHANGERATE_API", "BI_JISDOR":
+			return ""
+		}
+		return "Nilai: TIDAK_AKTIF, EXCHANGERATE_API, atau BI_JISDOR."
+	}},
 	"BASE_CURRENCY":      {"umum", isoCodes(1)},
 	"ALLOWED_CURRENCIES": {"umum", isoCodes(20)},
 	"DEFAULT_CURRENCY":   {"umum", isoCodes(1)},

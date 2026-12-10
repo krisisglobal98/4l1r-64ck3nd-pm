@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -27,9 +28,9 @@ import (
 )
 
 // Types of rate and their names.
-var Types = []string{"tax", "bi_middle", "bank_buy", "bank_sell", "internal", "carrier"}
+var Types = []string{"tax", "bi_middle", "bank_buy", "bank_sell", "internal", "carrier", "market"}
 
-var typeName = map[string]string{"tax": "Kurs pajak", "bi_middle": "Kurs tengah BI", "bank_buy": "Kurs beli bank", "bank_sell": "Kurs jual bank", "internal": "Kurs internal", "carrier": "Kurs pelayaran"}
+var typeName = map[string]string{"tax": "Kurs pajak", "bi_middle": "Kurs tengah BI", "bank_buy": "Kurs beli bank", "bank_sell": "Kurs jual bank", "internal": "Kurs internal", "carrier": "Kurs pelayaran", "market": "Kurs pasar"}
 
 const menu = "pm.exchangeRate"
 
@@ -102,11 +103,40 @@ func New(db *database.DB) *master.Service[Rate, Input] {
 			Base: func(x *Rate) *record.Base { return &x.Base }, Values: values, Parse: Parse,
 			SetCode: func(in *Input, c string) { in.Code = c },
 			Check: func(ctx context.Context, in *Input, stored *Rate, p record.Problems) (record.Problems, error) {
+				if stored != nil {
+					if err := final(*stored); err != nil {
+						return p, err
+					}
+					if in.ValidFrom != nil && *in.ValidFrom < Today() {
+						p.Add("validFrom", "Kurs tidak dapat dipindah ke tanggal yang sudah lewat; tambahkan kurs baru untuk tanggal itu.")
+					}
+				}
 				return check(ctx, db, in, stored, p)
 			},
+			BeforeDelete: func(_ context.Context, stored Rate) error { return final(stored) },
 		},
 		Repo: repo{db}, DB: db, Codes: codeprefix.Postgres{DB: db}, Events: outbox.Writer{DB: db},
 	}
+}
+
+// jakarta is the companies' day: a rate is final once its day has passed in WIB.
+var jakarta = func() *time.Location {
+	if l, err := time.LoadLocation("Asia/Jakarta"); err == nil {
+		return l
+	}
+	return time.FixedZone("WIB", 7*3600)
+}()
+
+// Today is the date in WIB (YYYY-MM-DD).
+func Today() string { return time.Now().In(jakarta).Format(time.DateOnly) }
+
+// final refuses a change or delete of a rate whose day has passed: a rate may be corrected on its own day (a rate
+// dated today or later), after that it is final — a correction is a new rate (from that date), the old one stays.
+func final(x Rate) error {
+	if x.ValidFrom != nil && *x.ValidFrom < Today() {
+		return apperr.Conflict("RATE_FINAL", fmt.Sprintf("Kurs %s sudah final karena tanggalnya (%s) sudah lewat; untuk koreksi, tambahkan kurs baru.", x.Code, *x.ValidFrom))
+	}
+	return nil
 }
 
 func check(ctx context.Context, db *database.DB, in *Input, stored *Rate, p record.Problems) (record.Problems, error) {
@@ -222,8 +252,30 @@ func On(ctx context.Context, db *database.DB, from, to, rateType, date string) (
 
 // Routes registers the master and GET <base>/lookup?from=USD&to=IDR&type=tax&date=YYYY-MM-DD (date: today in UTC).
 func Routes(mux *http.ServeMux, base string, db *database.DB) {
+	svc := New(db)
+	// POST <base>/fetch: fill the company's USD rates from its automatic source now (System Parameter
+	// EXCHANGE_RATE_SOURCE); the source itself is read at most once a day for every company.
+	mux.Handle("POST "+base+"/fetch", httpx.Handler(func(w http.ResponseWriter, r *http.Request) error {
+		u, err := access.Require(r.Context(), menu, "create")
+		if err != nil {
+			return err
+		}
+		source, added, err := Sync(r.Context(), db, svc, DefaultFeed, u)
+		if source == SourceOff && err == nil {
+			return apperr.Conflict("RATE_SOURCE_OFF", "Sumber kurs otomatis belum diaktifkan. Atur System Parameter EXCHANGE_RATE_SOURCE (EXCHANGERATE_API atau BI_JISDOR).")
+		}
+		if err != nil {
+			return apperr.Conflict("RATE_SOURCE_FAILED", fmt.Sprintf("Kurs dari %s tidak dapat diambil saat ini (%v). Isi kursnya manual, atau coba lagi nanti.", source, err))
+		}
+		synced.Store(u.TenantID, Today())
+		if added == nil {
+			added = []Point{}
+		}
+		return httpx.JSON(w, http.StatusOK, map[string]any{"source": source, "added": added, "attribution": map[bool]string{true: "Rates By Exchange Rate API", false: ""}[source == SourceERAPI]})
+	}))
 	mux.Handle("GET "+base+"/lookup", httpx.Handler(func(w http.ResponseWriter, r *http.Request) error {
-		if _, err := access.Require(r.Context(), menu, "read"); err != nil {
+		u, err := access.Require(r.Context(), menu, "read")
+		if err != nil {
 			return err
 		}
 		q := r.URL.Query()
@@ -253,6 +305,10 @@ func Routes(mux *http.ServeMux, base string, db *database.DB) {
 		if len(p) > 0 {
 			return apperr.Validation(p)
 		}
+		// The company's first USD lookup of the day fills today's rate from its automatic source, if it has one.
+		if strings.EqualFold(from, "USD") {
+			ensure(r.Context(), db, svc, u)
+		}
 		rate, err := On(r.Context(), db, from, to, typ, date)
 		if errors.Is(err, master.ErrNotFound) {
 			return apperr.NotFound()
@@ -262,5 +318,5 @@ func Routes(mux *http.ServeMux, base string, db *database.DB) {
 		}
 		return httpx.JSON(w, http.StatusOK, rate)
 	}))
-	master.Routes(mux, base, New(db))
+	master.Routes(mux, base, svc)
 }
