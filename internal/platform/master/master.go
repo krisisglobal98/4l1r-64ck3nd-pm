@@ -280,7 +280,12 @@ func Routes[T, I any](mux *http.ServeMux, base string, s *Service[T, I]) {
 		if err != nil {
 			return err
 		}
-		return httpx.JSON(w, http.StatusOK, t)
+		// A record marked Data lama carries its mark, so a module checking a choice reads both in one call.
+		m, err := s.legacyOf(r.Context(), s.Spec.Base(&t).ID)
+		if err != nil || m == nil {
+			return errors.Join(err, httpx.JSON(w, http.StatusOK, t))
+		}
+		return httpx.JSON(w, http.StatusOK, withLegacy(t, m))
 	}))
 	mux.Handle("POST "+base, httpx.Handler(func(w http.ResponseWriter, r *http.Request) error {
 		body, err := httpx.DecodeObject(r)
@@ -293,6 +298,7 @@ func Routes[T, I any](mux *http.ServeMux, base string, s *Service[T, I]) {
 		}
 		return httpx.JSON(w, http.StatusCreated, t)
 	}))
+	legacyRoutes(mux, base, s)
 	if s.Spec.Import != nil {
 		importRoutes(mux, base, s)
 	} else {

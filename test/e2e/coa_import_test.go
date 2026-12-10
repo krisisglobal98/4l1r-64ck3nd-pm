@@ -84,7 +84,8 @@ func TestChartOfAccounts(t *testing.T) {
 }
 
 func TestChargeImport(t *testing.T) {
-	head := []any{"Kode", "Nama Biaya *", "Kelompok *", "Ditagihkan ke Customer *", "Dibayar ke Vendor *", "Dasar Tarif *", "Mata Uang", "Tarif Dasar", "Kode PPN", "Kode PPh", "No. Akun Pendapatan", "No. Akun Beban", "Deskripsi", "Aktif"}
+	head := []any{"Kode", "Nama Biaya *", "Kelompok *", "Ditagihkan ke Customer *", "Dibayar ke Vendor *", "Dasar Tarif *", "Mata Uang", "Tarif Dasar", "Kode PPN", "Kode PPh", "No. Akun Pendapatan", "No. Akun Beban", "Deskripsi", "Aktif",
+		"Data Lama", "Pengganti Disarankan", "Sumber Data Lama", "Referensi Data Lama", "Catatan Data Lama"} // every template ends with Data lama
 
 	t.Run("CI01 the template: Data, Petunjuk and the reference sheets", func(t *testing.T) {
 		x := must(t, call(t, "GET", chBase+"/template.xlsx", nil), 200)

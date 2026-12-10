@@ -138,14 +138,14 @@ func normalize(s string) string {
 
 // template builds the workbook a user fills.
 func (s *Service[T, I]) template(ctx context.Context) (*excelize.File, error) {
-	im := s.Spec.Import
+	cols := s.importColumns()
 	f := excelize.NewFile()
 	if err := f.SetSheetName("Sheet1", dataSheet); err != nil {
 		return nil, err
 	}
 	head, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true, Color: "FFFFFF"}, Fill: excelize.Fill{Type: "pattern", Color: []string{"0B7A3B"}, Pattern: 1},
 		Alignment: &excelize.Alignment{Vertical: "center", WrapText: true}})
-	for i, c := range im.Columns {
+	for i, c := range cols {
 		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
 		col, _ := excelize.ColumnNumberToName(i + 1)
 		_ = f.SetCellValue(dataSheet, cell, header(c))
@@ -173,7 +173,7 @@ func (s *Service[T, I]) template(ctx context.Context) (*excelize.File, error) {
 			}
 		}
 	}
-	last, _ := excelize.CoordinatesToCellName(len(im.Columns), 1)
+	last, _ := excelize.CoordinatesToCellName(len(cols), 1)
 	_ = f.SetCellStyle(dataSheet, "A1", last, head)
 	_ = f.SetRowHeight(dataSheet, 1, 30)
 	_ = f.SetPanes(dataSheet, &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"})
@@ -188,7 +188,7 @@ func (s *Service[T, I]) template(ctx context.Context) (*excelize.File, error) {
 	_ = f.SetSheetRow(helpSheet, "A2", &[]any{"Isi sheet Data mulai baris 2, satu baris satu data. Kolom bertanda * wajib untuk data baru. Kosongkan kolom Kode untuk data baru; isi Kode untuk mengubah data yang sudah ada (hanya kolom yang diisi yang diubah)."})
 	_ = f.SetSheetRow(helpSheet, "A4", &[]any{"Kolom", "Wajib", "Keterangan", "Contoh"})
 	_ = f.SetCellStyle(helpSheet, "A4", "D4", head)
-	for i, c := range im.Columns {
+	for i, c := range cols {
 		req := ""
 		if c.Required {
 			req = "Ya"
@@ -204,7 +204,7 @@ func (s *Service[T, I]) template(ctx context.Context) (*excelize.File, error) {
 	_ = f.SetColWidth(helpSheet, "C", "C", 90)
 	_ = f.SetColWidth(helpSheet, "D", "D", 24)
 
-	if im.Lists != nil {
+	if im := s.Spec.Import; im.Lists != nil {
 		lists, err := im.Lists(ctx)
 		if err != nil {
 			return nil, err
@@ -244,6 +244,7 @@ var (
 // and no row failed, rolled back otherwise (a preview).
 func (s *Service[T, I]) importFile(ctx context.Context, data []byte, commit bool) (ImportResult, error) {
 	im := s.Spec.Import
+	cols := s.importColumns()
 	res := ImportResult{Rows: []ImportRow{}}
 	f, err := excelize.OpenReader(bytes.NewReader(data))
 	if err != nil {
@@ -263,7 +264,7 @@ func (s *Service[T, I]) importFile(ctx context.Context, data []byte, commit bool
 	at := map[int]ImportColumn{}
 	found := map[string]bool{}
 	for i, h := range rows[0] {
-		for _, c := range im.Columns {
+		for _, c := range cols {
 			if normalize(h) == normalize(c.Header) {
 				at[i] = c
 				found[c.Key] = true
@@ -271,7 +272,7 @@ func (s *Service[T, I]) importFile(ctx context.Context, data []byte, commit bool
 		}
 	}
 	var missing []string
-	for _, c := range im.Columns {
+	for _, c := range cols {
 		if c.Required && !found[c.Key] {
 			missing = append(missing, c.Header)
 		}
@@ -283,7 +284,7 @@ func (s *Service[T, I]) importFile(ctx context.Context, data []byte, commit bool
 		return res, apperr.Validation([]apperr.Problem{{Field: "file", Message: fmt.Sprintf("Paling banyak %d baris per file.", maxRows)}})
 	}
 	headerOf := map[string]string{}
-	for _, c := range im.Columns {
+	for _, c := range cols {
 		headerOf[c.Key] = c.Header
 	}
 	if _, ok := headerOf["code"]; !ok {
@@ -335,6 +336,10 @@ func (s *Service[T, I]) importFile(ctx context.Context, data []byte, commit bool
 					raw[c.Key] = d // the date as read, not the cell's serial number
 				}
 			}
+			legacy, lp, marked := takeLegacy(v)
+			for _, p := range lp {
+				out.Problems = append(out.Problems, apperr.Problem{Field: headerOf[p.Field], Message: p.Message})
+			}
 			out.Action = "create"
 			if code != "" {
 				out.Action, out.Code = "update", code
@@ -378,6 +383,20 @@ func (s *Service[T, I]) importFile(ctx context.Context, data []byte, commit bool
 					if err == nil {
 						b := s.Spec.Base(&t)
 						out.Code, out.Name = b.Code, b.Name
+						if marked {
+							if _, err = s.SetLegacy(ctx, b.Code, legacy, 0); err != nil {
+								var ae *apperr.Error
+								if errors.As(err, &ae) {
+									if details, _ := ae.Details.(map[string]any); details != nil {
+										if ps, ok := details["problems"].([]apperr.Problem); ok {
+											for i := range ps {
+												ps[i].Field = legacyPrefix + ps[i].Field
+											}
+										}
+									}
+								}
+							}
+						}
 					}
 					return err
 				})
@@ -388,7 +407,10 @@ func (s *Service[T, I]) importFile(ctx context.Context, data []byte, commit bool
 					details, _ := ae.Details.(map[string]any)
 					if ps, ok := details["problems"].([]apperr.Problem); ok {
 						for _, p := range ps {
-							field := im.Alias[rowIndex.ReplaceAllString(p.Field, ".*.")]
+							field := headerOf[p.Field] // a Data lama column, whole key
+							if field == "" {
+								field = im.Alias[rowIndex.ReplaceAllString(p.Field, ".*.")]
+							}
 							if field == "" {
 								field = headerOf[strings.SplitN(p.Field, ".", 2)[0]]
 							}
