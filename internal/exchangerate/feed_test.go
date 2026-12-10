@@ -73,7 +73,10 @@ func TestFeedOncePerDay(t *testing.T) {
 }
 
 func TestRateFinalAfterItsDay(t *testing.T) {
-	d := func(days int) *string { s := time.Now().In(jakarta).AddDate(0, 0, days).Format(time.DateOnly); return &s }
+	d := func(days int) *string {
+		s := time.Now().In(jakarta).AddDate(0, 0, days).Format(time.DateOnly)
+		return &s
+	}
 	for _, c := range []struct {
 		from  *string
 		final bool
@@ -82,5 +85,26 @@ func TestRateFinalAfterItsDay(t *testing.T) {
 		if (err != nil) != c.final {
 			t.Errorf("rate of %s: final %v, want %v", *c.from, err != nil, c.final)
 		}
+	}
+}
+
+func TestReadECB(t *testing.T) {
+	var asked string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = r.URL.String()
+		fmt.Fprint(w, `{"amount":1.0,"base":"USD","start_date":"2025-12-31","end_date":"2026-01-06","rates":{"2026-01-06":{"IDR":16770},"2025-12-31":{"IDR":16716},"2026-01-02":{"IDR":16716.456}}}`)
+	}))
+	defer srv.Close()
+	old := ecbURL
+	ecbURL = srv.URL
+	defer func() { ecbURL = old }()
+	f := &Feed{HTTP: srv.Client()}
+	pts, err := f.readECB(context.Background(), "2026-01-01", "2026-01-06")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Point{{"2026-01-02", 16716.46}, {"2026-01-06", 16770}} // the day before the range is left out
+	if fmt.Sprint(pts) != fmt.Sprint(want) || asked != "/2026-01-01..2026-01-06?from=USD&to=IDR" {
+		t.Errorf("points %v (asked %s), want %v", pts, asked, want)
 	}
 }

@@ -106,10 +106,10 @@ var Known = map[string]struct {
 	// BI_JISDOR (Bank Indonesia's JISDOR page; only for a company that has made sure of its right to use it).
 	"EXCHANGE_RATE_SOURCE": {"umum", func(v string) string {
 		switch strings.ToUpper(strings.TrimSpace(v)) {
-		case "TIDAK_AKTIF", "EXCHANGERATE_API", "BI_JISDOR":
+		case "TIDAK_AKTIF", "EXCHANGERATE_API", "BI_JISDOR", "ECB":
 			return ""
 		}
-		return "Nilai: TIDAK_AKTIF, EXCHANGERATE_API, atau BI_JISDOR."
+		return "Nilai: TIDAK_AKTIF, EXCHANGERATE_API, ECB, atau BI_JISDOR."
 	}},
 	"BASE_CURRENCY":      {"umum", isoCodes(1)},
 	"ALLOWED_CURRENCIES": {"umum", isoCodes(20)},

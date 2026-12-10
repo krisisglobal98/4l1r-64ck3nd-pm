@@ -8,8 +8,10 @@ package exchangerate
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -243,12 +245,25 @@ func (r repo) SoftDelete(ctx context.Context, id, actor string) error {
 
 // On is the rate of a pair and type on a date: the latest active one valid from that date or before (and not ended).
 // from and to are currency codes or ISO codes; to defaults to IDR and type to tax.
+//
+// A daily rate (Kurs tengah BI, Kurs pasar) stands for its day and the days without one after it (the last working
+// day's), at most dailyReach days: an older one is no rate for the date, so a stale rate never outranks a fresh rate
+// of the next type.
 func On(ctx context.Context, db *database.DB, from, to, rateType, date string) (Rate, error) {
+	reach := 36500
+	if daily[rateType] {
+		reach = dailyReach
+	}
 	return master.One(ctx, db, scan, sel+` WHERE NOT x.is_deleted AND x.is_active AND x.rate_type = $3
 		AND (lower(f.code) = lower($1) OR f.iso_code = upper($1)) AND (lower(t.code) = lower($2) OR t.iso_code = upper($2))
-		AND x.valid_from <= $4::date AND (x.valid_to IS NULL OR x.valid_to >= $4::date)
-		ORDER BY x.valid_from DESC LIMIT 1`, from, to, rateType, date)
+		AND x.valid_from <= $4::date AND (x.valid_to IS NULL OR x.valid_to >= $4::date) AND x.valid_from >= $4::date - $5::int
+		ORDER BY x.valid_from DESC LIMIT 1`, from, to, rateType, date, reach)
 }
+
+// daily: the rate types published per working day; dailyReach: days one may stand for after its own.
+var daily = map[string]bool{"bi_middle": true, "market": true}
+
+const dailyReach = 10
 
 // Routes registers the master and GET <base>/lookup?from=USD&to=IDR&type=tax&date=YYYY-MM-DD (date: today in UTC).
 func Routes(mux *http.ServeMux, base string, db *database.DB) {
@@ -272,6 +287,26 @@ func Routes(mux *http.ServeMux, base string, db *database.DB) {
 			added = []Point{}
 		}
 		return httpx.JSON(w, http.StatusOK, map[string]any{"source": source, "added": added, "attribution": map[bool]string{true: "Rates By Exchange Rate API", false: ""}[source == SourceERAPI]})
+	}))
+	// POST <base>/backfill {from, to}: fill past days' USD rates from the ECB reference rates (one read of the source
+	// per year of the range); days with a rate are kept, and past rates are final.
+	mux.Handle("POST "+base+"/backfill", httpx.Handler(func(w http.ResponseWriter, r *http.Request) error {
+		u, err := access.Require(r.Context(), menu, "create")
+		if err != nil {
+			return err
+		}
+		var body struct{ From, To string }
+		if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body); err != nil {
+			return apperr.BadRequest("Isi from dan to (YYYY-MM-DD).")
+		}
+		added, err := Backfill(r.Context(), db, svc, DefaultFeed, u, body.From, body.To)
+		if err != nil {
+			return apperr.Conflict("RATE_BACKFILL_FAILED", fmt.Sprintf("Kurs historis tidak dapat diisi: %v", err))
+		}
+		if added == nil {
+			added = []Point{}
+		}
+		return httpx.JSON(w, http.StatusOK, map[string]any{"source": SourceECB, "added": len(added), "first": firstDate(added), "last": lastDate(added), "attribution": "European Central Bank (via Frankfurter)"})
 	}))
 	mux.Handle("GET "+base+"/lookup", httpx.Handler(func(w http.ResponseWriter, r *http.Request) error {
 		u, err := access.Require(r.Context(), menu, "read")
@@ -319,4 +354,18 @@ func Routes(mux *http.ServeMux, base string, db *database.DB) {
 		return httpx.JSON(w, http.StatusOK, rate)
 	}))
 	master.Routes(mux, base, svc)
+}
+
+func firstDate(p []Point) string {
+	if len(p) == 0 {
+		return ""
+	}
+	return p[0].Date
+}
+
+func lastDate(p []Point) string {
+	if len(p) == 0 {
+		return ""
+	}
+	return p[len(p)-1].Date
 }

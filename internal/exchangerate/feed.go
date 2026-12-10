@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -28,7 +29,10 @@ import (
 //	EXCHANGERATE_API  ExchangeRate-API's open endpoint, a market rate (type "market"); its terms allow commercial
 //	                  currency conversion with the attribution "Rates By Exchange Rate API";
 //	BI_JISDOR         Bank Indonesia's JISDOR page (type "bi_middle"), for a company that has made sure of its
-//	                  right to use it.
+//	                  right to use it;
+//	ECB               the European Central Bank's euro reference rates, USD→IDR crossed (type "market"), through
+//	                  Frankfurter (frankfurter.dev); reusable with the source acknowledged, and with history: the
+//	                  only source that also fills past days (Backfill).
 //
 // A source is read at most once a day for every company (one shared copy), a failure waits 30 minutes before the next
 // try, and a rate already there (entered by hand or fetched before) is never replaced: the source only fills days
@@ -37,6 +41,7 @@ const (
 	SourceOff    = "TIDAK_AKTIF"
 	SourceERAPI  = "EXCHANGERATE_API"
 	SourceBI     = "BI_JISDOR"
+	SourceECB    = "ECB"
 	ParamSource  = "EXCHANGE_RATE_SOURCE"
 	retryAfter   = 30 * time.Minute
 	biPublishedH = 15 // JISDOR is published at about 15:15 WIB
@@ -46,6 +51,7 @@ const (
 var (
 	erAPIURL = "https://open.er-api.com/v6/latest/USD"
 	biURL    = "https://www.bi.go.id/id/statistik/informasi-kurs/jisdor/default.aspx"
+	ecbURL   = "https://api.frankfurter.dev/v1"
 )
 
 // Point is a USD→IDR rate of a day.
@@ -116,6 +122,9 @@ func (f *Feed) Points(ctx context.Context, source string) ([]Point, error) {
 		points, err = f.readERAPI(ctx)
 	case SourceBI:
 		points, err = f.readBI(ctx)
+	case SourceECB:
+		today := f.clock().In(jakarta)
+		points, err = f.readECB(ctx, today.AddDate(0, 0, -dailyReach).Format(time.DateOnly), today.Format(time.DateOnly))
 	default:
 		return nil, fmt.Errorf("sumber kurs %q tidak dikenal", source)
 	}
@@ -206,6 +215,29 @@ func parseBI(html string) ([]Point, error) {
 	return out, nil
 }
 
+// readECB: Frankfurter's time series {"rates":{"2026-01-02":{"IDR":16716},…}} of USD→IDR between two days (its
+// first day may be the working day before from).
+func (f *Feed) readECB(ctx context.Context, from, to string) ([]Point, error) {
+	b, err := f.get(ctx, fmt.Sprintf("%s/%s..%s?from=USD&to=IDR", ecbURL, from, to), map[string]string{"Accept": "application/json", "User-Agent": "ALIR-Kurs/1.0"})
+	if err != nil {
+		return nil, err
+	}
+	var r struct {
+		Rates map[string]map[string]float64 `json:"rates"`
+	}
+	if err := json.Unmarshal(b, &r); err != nil {
+		return nil, err
+	}
+	var out []Point
+	for day, v := range r.Rates {
+		if idr := v["IDR"]; idr > 0 && day >= from && day <= to {
+			out = append(out, Point{Date: day, Rate: round2(idr)})
+		}
+	}
+	sort.Slice(out, func(a, b int) bool { return out[a].Date < out[b].Date })
+	return out, nil
+}
+
 func round2(x float64) float64 { return float64(int64(x*100+0.5)) / 100 }
 
 // sourceOf is the company's EXCHANGE_RATE_SOURCE (TIDAK_AKTIF without it).
@@ -220,7 +252,7 @@ func sourceOf(ctx context.Context, db *database.DB) (string, error) {
 		return "", err
 	}
 	v = strings.ToUpper(strings.TrimSpace(v))
-	if v != SourceERAPI && v != SourceBI {
+	if v != SourceERAPI && v != SourceBI && v != SourceECB {
 		return SourceOff, nil
 	}
 	return v, nil
@@ -234,8 +266,11 @@ func typeOf(source string) string {
 }
 
 func labelOf(source string) string {
-	if source == SourceBI {
+	switch source {
+	case SourceBI:
 		return "JISDOR Bank Indonesia (otomatis)"
+	case SourceECB:
+		return "Kurs referensi ECB (USD/IDR silang EUR) via Frankfurter - sumber: European Central Bank (otomatis)"
 	}
 	return "Rates By Exchange Rate API - https://www.exchangerate-api.com (otomatis)"
 }
@@ -249,12 +284,19 @@ func Sync(ctx context.Context, db *database.DB, svc *master.Service[Rate, Input]
 	if err != nil {
 		return source, nil, err
 	}
+	added, err = insertMissing(ctx, db, svc, u, points, typeOf(source), labelOf(source))
+	return source, added, err
+}
+
+// insertMissing adds the points of days up to today that have no USD→IDR rate of the type yet, as actor u; a rate
+// already there (by hand or before) is kept.
+func insertMissing(ctx context.Context, db *database.DB, svc *master.Service[Rate, Input], u access.User, points []Point, typ, label string) (added []Point, err error) {
 	var usd, idr string
 	if err := db.Q(ctx).QueryRow(ctx, `SELECT (SELECT code FROM pm.currency WHERE iso_code = 'USD' AND NOT is_deleted LIMIT 1),
 		(SELECT code FROM pm.currency WHERE iso_code = 'IDR' AND NOT is_deleted LIMIT 1)`).Scan(&usd, &idr); err != nil {
-		return source, nil, err
+		return nil, err
 	}
-	typ, today := typeOf(source), Today()
+	today := Today()
 	sys := access.WithUser(ctx, access.User{ID: u.ID, TenantID: u.TenantID, Username: u.Username, Full: true})
 	for _, pt := range points {
 		if pt.Date > today {
@@ -263,18 +305,44 @@ func Sync(ctx context.Context, db *database.DB, svc *master.Service[Rate, Input]
 		var n int
 		if err := db.Q(ctx).QueryRow(ctx, `SELECT count(*) FROM pm.exchange_rate x JOIN pm.currency f ON f.id = x.from_currency_id JOIN pm.currency t ON t.id = x.to_currency_id
 			WHERE NOT x.is_deleted AND x.rate_type = $1 AND f.iso_code = 'USD' AND t.iso_code = 'IDR' AND x.valid_from = $2::date`, typ, pt.Date).Scan(&n); err != nil {
-			return source, added, err
+			return added, err
 		}
 		if n > 0 {
-			continue // a rate of that day is there (by hand or before): kept
+			continue
 		}
 		if _, err := svc.Create(sys, record.Values{"fromCurrencyCode": usd, "toCurrencyCode": idr, "rateType": typ, "rate": pt.Rate,
-			"validFrom": pt.Date, "source": labelOf(source), "active": true}); err != nil {
-			return source, added, err
+			"validFrom": pt.Date, "source": label, "active": true}); err != nil {
+			return added, err
 		}
 		added = append(added, pt)
 	}
-	return source, added, nil
+	return added, nil
+}
+
+// maxBackfillYears bounds one request; each year is one read of the source.
+const maxBackfillYears = 10
+
+// Backfill fills past days' USD→IDR rates from the ECB reference rates (the free source with history), one read of
+// the source per year of the range; days with a rate are kept.
+func Backfill(ctx context.Context, db *database.DB, svc *master.Service[Rate, Input], feed *Feed, u access.User, from, to string) ([]Point, error) {
+	start, err1 := time.Parse(time.DateOnly, from)
+	end, err2 := time.Parse(time.DateOnly, to)
+	if err1 != nil || err2 != nil || end.Before(start) || to > Today() || end.Sub(start) > maxBackfillYears*366*24*time.Hour {
+		return nil, fmt.Errorf("rentang tanggal tidak sah (paling lama %d tahun, sampai hari ini)", maxBackfillYears)
+	}
+	var all []Point
+	for s := start; !s.After(end); s = s.AddDate(1, 0, 0) {
+		e := s.AddDate(1, 0, -1)
+		if e.After(end) {
+			e = end
+		}
+		pts, err := feed.readECB(ctx, s.Format(time.DateOnly), e.Format(time.DateOnly))
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, pts...)
+	}
+	return insertMissing(ctx, db, svc, u, all, typeOf(SourceECB), labelOf(SourceECB))
 }
 
 // synced remembers the companies already filled today, so a lookup reads the parameter once a day per company.
