@@ -84,7 +84,7 @@ func TestChartOfAccounts(t *testing.T) {
 }
 
 func TestChargeImport(t *testing.T) {
-	head := []any{"Kode", "Nama Biaya *", "Kelompok *", "Ditagihkan ke Customer *", "Dibayar ke Vendor *", "Dasar Tarif *", "Mata Uang", "Tarif Dasar", "Kode PPN", "Kode PPh", "No. Akun Pendapatan", "No. Akun Beban", "Deskripsi", "Aktif",
+	head := []any{"Kode", "Nama Biaya *", "Kelompok *", "Ditagihkan ke Customer *", "Dibayar ke Vendor *", "Dasar Tarif *", "Mata Uang", "Tarif Dasar", "Kode PPN", "Kode PPh", "No. Akun Pendapatan", "No. Akun Beban", "Potongan / Voucher", "Deskripsi", "Aktif",
 		"Data Lama", "Pengganti Disarankan", "Sumber Data Lama", "Referensi Data Lama", "Catatan Data Lama"} // every template ends with Data lama
 
 	t.Run("CI01 the template: Data, Petunjuk and the reference sheets", func(t *testing.T) {
@@ -106,7 +106,7 @@ func TestChargeImport(t *testing.T) {
 		account(t, map[string]any{"name": "Pendapatan Dokumen", "accountNo": "4-1400", "accountType": "revenue"})
 		before := len(must(t, call(t, "GET", chBase, nil), 200).List)
 		bad := workbook(t, [][]any{head,
-			{"", "Biaya B/L", "Dokumen", "Ya", "Tidak", "Per dokumen", "IDR", "750000", "", "", "4-1400", "", "Dokumen B/L", "Ya"},
+			{"", "Biaya B/L", "Dokumen", "Ya", "Tidak", "Per dokumen", "IDR", "750000", "", "", "4-1400", "", "", "Dokumen B/L", "Ya"},
 			{"", "Tanpa Kelompok", "", "Ya", "Ya", "Per pengiriman"},
 			{"", "Akun Salah", "Lainnya", "Ya", "Tidak", "Per pengiriman", "", "", "", "", "9-9999"},
 		})
@@ -127,7 +127,7 @@ func TestChargeImport(t *testing.T) {
 			t.Errorf("nothing saved: %d → %d", before, n)
 		}
 		good := workbook(t, [][]any{head,
-			{"", "Biaya B/L", "Dokumen", "Ya", "Tidak", "Per dokumen", "IDR", "750000", "", "", "4-1400", "", "Dokumen B/L", "Ya"},
+			{"", "Biaya B/L", "Dokumen", "Ya", "Tidak", "Per dokumen", "IDR", "750000", "", "", "4-1400", "", "", "Dokumen B/L", "Ya"},
 			{"", "Lift On", "origin", "y", "n", "container"},
 		})
 		c := must(t, call(t, "POST", chBase+"/upload?commit=true", good), 200)

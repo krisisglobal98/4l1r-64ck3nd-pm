@@ -42,9 +42,11 @@ type ContainerRate struct {
 
 type Charge struct {
 	record.Base
-	Group              string          `json:"group"`
-	Receivable         bool            `json:"receivable"`
-	Payable            bool            `json:"payable"`
+	Group      string `json:"group"`
+	Receivable bool   `json:"receivable"`
+	Payable    bool   `json:"payable"`
+	// Discount (Potongan / voucher): bought at a negative price, e.g. a shipping line's voucher; only when payable.
+	Discount           bool            `json:"discount"`
 	Basis              string          `json:"basis"`
 	CurrencyID         *string         `json:"currencyId"`
 	CurrencyCode       *string         `json:"currencyCode"`
@@ -63,7 +65,7 @@ type Charge struct {
 type Input struct {
 	record.Input
 	Group, Basis                        string
-	Receivable, Payable                 bool
+	Receivable, Payable, Discount       bool
 	CurrencyCode, PpnCode, PphCode      *string
 	RevenueAccountCode, CostAccountCode *string
 	RevenueAccountID, CostAccountID     *string
@@ -80,6 +82,10 @@ func Parse(v record.Values) (Input, record.Problems) {
 	in.Payable = record.Bool(v, "payable", "Dibayar ke vendor", true, &p)
 	if !in.Receivable && !in.Payable && !p.Has("receivable") && !p.Has("payable") {
 		p.Add("receivable", "Pilih minimal satu: ditagihkan ke customer atau dibayar ke vendor.")
+	}
+	in.Discount = record.Bool(v, "discount", "Potongan / voucher", false, &p)
+	if in.Discount && !in.Payable && !p.Has("payable") {
+		p.Add("discount", "Potongan / voucher hanya untuk biaya yang dibayar ke vendor.")
 	}
 	in.Basis = record.Choice(v, "basis", "Dasar tarif", Bases, &p)
 	in.CurrencyCode = record.OptionalText(v, "currencyCode", "Mata uang", record.MaxCode, &p)
@@ -136,7 +142,7 @@ func parseRates(v record.Values, p *record.Problems) []ContainerRate {
 
 func values(x Charge) record.Values {
 	v := record.ValuesOf(x.Base)
-	v["group"], v["receivable"], v["payable"], v["basis"] = x.Group, x.Receivable, x.Payable, x.Basis
+	v["group"], v["receivable"], v["payable"], v["basis"], v["discount"] = x.Group, x.Receivable, x.Payable, x.Basis, x.Discount
 	v["currencyCode"], v["defaultRate"], v["ppnTaxTypeCode"], v["pphTaxTypeCode"], v["accountCode"] = record.Opt(x.CurrencyCode), record.Opt(x.DefaultRate), record.Opt(x.PpnTaxTypeCode), record.Opt(x.PphTaxTypeCode), nil
 	v["revenueAccountCode"], v["costAccountCode"] = record.Opt(x.RevenueAccountCode), record.Opt(x.CostAccountCode)
 	delete(v, "accountCode")
@@ -254,7 +260,7 @@ func nonEmpty(s string) *string {
 type repo struct{ db *database.DB }
 
 var sel = `SELECT ` + record.ColumnsAs("x") + `, x.charge_group, x.is_receivable, x.is_payable, x.basis, x.currency_id, c.code, x.default_rate::float8,
-	x.ppn_tax_type_id, n.code, x.pph_tax_type_id, h.code, x.revenue_account_id, ra.code, x.cost_account_id, ca.code
+	x.ppn_tax_type_id, n.code, x.pph_tax_type_id, h.code, x.revenue_account_id, ra.code, x.cost_account_id, ca.code, x.is_discount
 	FROM pm.charge_code x LEFT JOIN pm.currency c ON c.id = x.currency_id
 	LEFT JOIN pm.account ra ON ra.id = x.revenue_account_id LEFT JOIN pm.account ca ON ca.id = x.cost_account_id
 	LEFT JOIN pm.tax_type n ON n.id = x.ppn_tax_type_id LEFT JOIN pm.tax_type h ON h.id = x.pph_tax_type_id`
@@ -262,7 +268,7 @@ var sel = `SELECT ` + record.ColumnsAs("x") + `, x.charge_group, x.is_receivable
 func scan(row pgx.Row) (Charge, error) {
 	var x Charge
 	return x, x.Scan(row, &x.Group, &x.Receivable, &x.Payable, &x.Basis, &x.CurrencyID, &x.CurrencyCode, &x.DefaultRate,
-		&x.PpnTaxTypeID, &x.PpnTaxTypeCode, &x.PphTaxTypeID, &x.PphTaxTypeCode, &x.RevenueAccountID, &x.RevenueAccountCode, &x.CostAccountID, &x.CostAccountCode)
+		&x.PpnTaxTypeID, &x.PpnTaxTypeCode, &x.PphTaxTypeID, &x.PphTaxTypeCode, &x.RevenueAccountID, &x.RevenueAccountCode, &x.CostAccountID, &x.CostAccountCode, &x.Discount)
 }
 
 func (r repo) withRates(ctx context.Context, list []Charge) ([]Charge, error) {
@@ -337,10 +343,10 @@ func (r repo) saveRates(ctx context.Context, id string, rates []ContainerRate) e
 func (r repo) Insert(ctx context.Context, in Input, actor string) (Charge, error) {
 	var id string
 	if err := r.db.Q(ctx).QueryRow(ctx, `INSERT INTO pm.charge_code (code, name, description, is_active, valid_from, valid_to, created_by,
-		charge_group, is_receivable, is_payable, basis, currency_id, default_rate, ppn_tax_type_id, pph_tax_type_id, revenue_account_id, cost_account_id)
-		VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING id`,
+		charge_group, is_receivable, is_payable, basis, currency_id, default_rate, ppn_tax_type_id, pph_tax_type_id, revenue_account_id, cost_account_id, is_discount)
+		VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING id`,
 		in.Code, in.Name, in.Description, in.Active, in.ValidFrom, in.ValidTo, actor,
-		in.Group, in.Receivable, in.Payable, in.Basis, in.CurrencyID, in.DefaultRate, in.PpnID, in.PphID, in.RevenueAccountID, in.CostAccountID).Scan(&id); err != nil {
+		in.Group, in.Receivable, in.Payable, in.Basis, in.CurrencyID, in.DefaultRate, in.PpnID, in.PphID, in.RevenueAccountID, in.CostAccountID, in.Discount).Scan(&id); err != nil {
 		return Charge{}, err
 	}
 	if err := r.saveRates(ctx, id, in.Rates); err != nil {
@@ -352,9 +358,9 @@ func (r repo) Insert(ctx context.Context, in Input, actor string) (Charge, error
 func (r repo) Update(ctx context.Context, id string, in Input, actor string) (Charge, error) {
 	if err := master.Exec(ctx, r.db, `UPDATE pm.charge_code SET name = $2, description = $3, is_active = $4, valid_from = $5::date, valid_to = $6::date,
 		charge_group = $7, is_receivable = $8, is_payable = $9, basis = $10, currency_id = $11, default_rate = $12, ppn_tax_type_id = $13,
-		pph_tax_type_id = $14, revenue_account_id = $15, cost_account_id = $16, updated_at = now(), updated_by = $17, version = version + 1 WHERE id = $1 AND NOT is_deleted`,
+		pph_tax_type_id = $14, revenue_account_id = $15, cost_account_id = $16, is_discount = $18, updated_at = now(), updated_by = $17, version = version + 1 WHERE id = $1 AND NOT is_deleted`,
 		id, in.Name, in.Description, in.Active, in.ValidFrom, in.ValidTo,
-		in.Group, in.Receivable, in.Payable, in.Basis, in.CurrencyID, in.DefaultRate, in.PpnID, in.PphID, in.RevenueAccountID, in.CostAccountID, actor); err != nil {
+		in.Group, in.Receivable, in.Payable, in.Basis, in.CurrencyID, in.DefaultRate, in.PpnID, in.PphID, in.RevenueAccountID, in.CostAccountID, actor, in.Discount); err != nil {
 		return Charge{}, err
 	}
 	if err := r.saveRates(ctx, id, in.Rates); err != nil {

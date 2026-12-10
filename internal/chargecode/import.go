@@ -33,6 +33,7 @@ func importSpec(db *database.DB) *master.Import {
 			{Header: "Kode PPh", Key: "pphTaxTypeCode", Convert: master.Lookup(db, "tax_type", "Jenis pajak", "code", "name"), Hint: "PPh yang dipotong saat dibayar ke vendor (sheet Pajak). Hanya untuk biaya yang dibayar ke vendor.", Example: "MPJ003", Width: 12},
 			{Header: "No. Akun Pendapatan", Key: "revenueAccountCode", Convert: master.Lookup(db, "account", "Akun", "account_no", "code"), Hint: "No. akun pendapatan di Bagan Akun (sheet Akun), tipe Pendapatan atau Pendapatan Lain-lain, bukan akun induk.", Example: "4-1100", Width: 16},
 			{Header: "No. Akun Beban", Key: "costAccountCode", Convert: master.Lookup(db, "account", "Akun", "account_no", "code"), Hint: "No. akun beban / HPP di Bagan Akun (sheet Akun), tipe HPP, Beban, atau Beban Lain-lain, bukan akun induk.", Example: "5-1100", Width: 16},
+			{Header: "Potongan / Voucher", Key: "discount", Choices: []string{"Ya", "Tidak"}, Convert: master.YesNo, Hint: "Ya bila biaya ini potongan dari vendor (mis. VOUCHER pelayaran) yang dibeli dengan harga negatif. Hanya untuk biaya yang dibayar ke vendor. Kosong berarti Tidak.", Example: "Tidak", Width: 12},
 			{Header: "Deskripsi", Key: "description", Hint: "Keterangan, maks. 500 karakter.", Width: 30},
 			{Header: "Aktif", Key: "active", Choices: []string{"Ya", "Tidak"}, Convert: master.YesNo, Hint: "Kosong berarti Ya untuk data baru.", Example: "Ya", Width: 8},
 		},
