@@ -19,6 +19,7 @@ func importSpec(db *database.DB) *master.Import {
 			master.NameColumn("Nama Rekening", "BCA Operasional IDR"),
 			{Header: "Bank", Key: "bankCode", Required: true, Convert: master.Lookup(db, "bank", "Bank", "code", "name", "swift_code"), Hint: "Kode, nama, atau SWIFT bank (lihat sheet Bank).", Example: "MBK001", Width: 14},
 			{Header: "No. Rekening", Key: "accountNumber", Text: true, Required: true, Hint: "4–34 angka/huruf, boleh dengan - (kolom berformat teks agar nol di depan tetap ada).", Example: "0123456789", Width: 18},
+			{Header: "No. Rekening (Tampilan Cetak)", Key: "printNumber", Text: true, Hint: "Opsional: nomor yang sama, dikelompokkan seperti di invoice (mis. 244 3023 500).", Example: "012 345 6789", Width: 20},
 			{Header: "Nama Pemilik Rekening", Key: "accountName", Required: true, Hint: "Sesuai buku tabungan / rekening koran.", Example: "PT Contoh Logistik", Width: 26},
 			{Header: "Mata Uang", Key: "currencyCode", Required: true, Convert: master.Lookup(db, "currency", "Mata uang", "iso_code", "code"), Hint: "Kode ISO (lihat sheet Mata Uang).", Example: "IDR", Width: 10},
 			{Header: "Cabang", Key: "branch", Hint: "Maks. 80 karakter.", Example: "KCU Thamrin", Width: 18},

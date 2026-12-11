@@ -36,12 +36,14 @@ type Account struct {
 	Purpose        string  `json:"purpose"`
 	InvoiceDefault bool    `json:"invoiceDefault"`
 	AccountCode    *string `json:"accountCode"`
+	// PrintNumber is the number as invoices print it ("244 3023 500"); none: AccountNumber.
+	PrintNumber *string `json:"printNumber"`
 }
 
 type Input struct {
 	record.Input
 	BankCode, AccountNumber, AccountName, CurrencyCode, Purpose string
-	Branch, UnitCode, AccountCode                               *string
+	Branch, UnitCode, AccountCode, PrintNumber                  *string
 	InvoiceDefault                                              bool
 	BankID, CurrencyID                                          string
 	UnitID                                                      *string
@@ -59,6 +61,10 @@ func Parse(v record.Values) (Input, record.Problems) {
 			p.Add("accountNumber", "Nomor rekening berisi 4–34 angka/huruf (IBAN), boleh dengan -.")
 		}
 	}
+	in.PrintNumber = record.OptionalText(v, "printNumber", "Nomor rekening (tampilan cetak)", 40, &p)
+	if in.PrintNumber != nil && in.AccountNumber != "" && alnum(*in.PrintNumber) != alnum(in.AccountNumber) {
+		p.Add("printNumber", "Tampilan cetak harus berisi angka/huruf yang sama dengan nomor rekening, hanya dikelompokkan (mis. 244 3023 500).")
+	}
 	in.AccountName = record.RequiredText(v, "accountName", "Nama pemilik rekening", record.MaxName, &p)
 	in.CurrencyCode = record.RequiredText(v, "currencyCode", "Mata uang", record.MaxCode, &p)
 	in.Branch = record.OptionalText(v, "branch", "Cabang", 80, &p)
@@ -72,10 +78,22 @@ func Parse(v record.Values) (Input, record.Problems) {
 	return in, p
 }
 
+// alnum keeps a number's digits and letters (capitals): "050 – 054550 – 007" and "050-054550-007" are one number.
+func alnum(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToUpper(s) {
+		if (r >= '0' && r <= '9') || (r >= 'A' && r <= 'Z') {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
 func values(x Account) record.Values {
 	v := record.ValuesOf(x.Base)
 	v["bankCode"], v["accountNumber"], v["accountName"], v["currencyCode"], v["purpose"], v["invoiceDefault"] = x.BankCode, x.AccountNumber, x.AccountName, x.CurrencyCode, x.Purpose, x.InvoiceDefault
 	v["branch"], v["unitCode"], v["accountCode"] = record.Opt(x.Branch), record.Opt(x.UnitCode), record.Opt(x.AccountCode)
+	v["printNumber"] = record.Opt(x.PrintNumber)
 	return v
 }
 
@@ -153,13 +171,13 @@ func check(ctx context.Context, db *database.DB, in *Input, stored *Account, p r
 type repo struct{ db *database.DB }
 
 var sel = `SELECT ` + record.ColumnsAs("x") + `, x.bank_id, b.code, x.account_number, x.account_name, x.currency_id, c.code, x.branch,
-	x.org_unit_id, u.code, x.purpose, x.is_invoice_default, x.account_code
+	x.org_unit_id, u.code, x.purpose, x.is_invoice_default, x.account_code, x.print_number
 	FROM pm.company_bank_account x JOIN pm.bank b ON b.id = x.bank_id JOIN pm.currency c ON c.id = x.currency_id LEFT JOIN pm.org_unit u ON u.id = x.org_unit_id`
 
 func scan(row pgx.Row) (Account, error) {
 	var x Account
 	return x, x.Scan(row, &x.BankID, &x.BankCode, &x.AccountNumber, &x.AccountName, &x.CurrencyID, &x.CurrencyCode, &x.Branch,
-		&x.UnitID, &x.UnitCode, &x.Purpose, &x.InvoiceDefault, &x.AccountCode)
+		&x.UnitID, &x.UnitCode, &x.Purpose, &x.InvoiceDefault, &x.AccountCode, &x.PrintNumber)
 }
 
 func (r repo) List(ctx context.Context) ([]Account, error) {
@@ -181,10 +199,10 @@ func (r repo) byID(ctx context.Context, id string) (Account, error) {
 func (r repo) Insert(ctx context.Context, in Input, actor string) (Account, error) {
 	var id string
 	if err := r.db.Q(ctx).QueryRow(ctx, `INSERT INTO pm.company_bank_account (code, name, description, is_active, valid_from, valid_to, created_by,
-		bank_id, account_number, account_name, currency_id, branch, org_unit_id, purpose, is_invoice_default, account_code)
-		VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id`,
+		bank_id, account_number, account_name, currency_id, branch, org_unit_id, purpose, is_invoice_default, account_code, print_number)
+		VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING id`,
 		in.Code, in.Name, in.Description, in.Active, in.ValidFrom, in.ValidTo, actor,
-		in.BankID, in.AccountNumber, in.AccountName, in.CurrencyID, in.Branch, in.UnitID, in.Purpose, in.InvoiceDefault, in.AccountCode).Scan(&id); err != nil {
+		in.BankID, in.AccountNumber, in.AccountName, in.CurrencyID, in.Branch, in.UnitID, in.Purpose, in.InvoiceDefault, in.AccountCode, in.PrintNumber).Scan(&id); err != nil {
 		return Account{}, err
 	}
 	return r.byID(ctx, id)
@@ -193,9 +211,9 @@ func (r repo) Insert(ctx context.Context, in Input, actor string) (Account, erro
 func (r repo) Update(ctx context.Context, id string, in Input, actor string) (Account, error) {
 	if err := master.Exec(ctx, r.db, `UPDATE pm.company_bank_account SET name = $2, description = $3, is_active = $4, valid_from = $5::date, valid_to = $6::date,
 		bank_id = $7, account_number = $8, account_name = $9, currency_id = $10, branch = $11, org_unit_id = $12, purpose = $13,
-		is_invoice_default = $14, account_code = $15, updated_at = now(), updated_by = $16, version = version + 1 WHERE id = $1 AND NOT is_deleted`,
+		is_invoice_default = $14, account_code = $15, print_number = $17, updated_at = now(), updated_by = $16, version = version + 1 WHERE id = $1 AND NOT is_deleted`,
 		id, in.Name, in.Description, in.Active, in.ValidFrom, in.ValidTo,
-		in.BankID, in.AccountNumber, in.AccountName, in.CurrencyID, in.Branch, in.UnitID, in.Purpose, in.InvoiceDefault, in.AccountCode, actor); err != nil {
+		in.BankID, in.AccountNumber, in.AccountName, in.CurrencyID, in.Branch, in.UnitID, in.Purpose, in.InvoiceDefault, in.AccountCode, actor, in.PrintNumber); err != nil {
 		return Account{}, err
 	}
 	return r.byID(ctx, id)
