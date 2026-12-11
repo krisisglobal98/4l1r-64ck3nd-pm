@@ -8,9 +8,11 @@ package master
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"alir.local/pm-service/internal/platform/access"
 	"alir.local/pm-service/internal/platform/apperr"
@@ -268,10 +270,30 @@ func notFound(err error) error {
 
 // Routes registers the master under base (e.g. /pm/masters/grades), the path ALIR's masterService calls.
 func Routes[T, I any](mux *http.ServeMux, base string, s *Service[T, I]) {
+	register(base, s.Spec.Menu, func(ctx context.Context) (int, error) {
+		list, err := s.Repo.List(ctx)
+		return len(list), err
+	})
+	// What still uses a record, as a delete checks it: the delete dialog says so before the user tries.
+	mux.Handle("GET "+base+"/{code}/usage", httpx.Handler(func(w http.ResponseWriter, r *http.Request) error {
+		used, err := s.Usage(r.Context(), r.PathValue("code"))
+		if err != nil {
+			return err
+		}
+		return httpx.JSON(w, http.StatusOK, map[string][]string{"usedBy": used})
+	}))
 	mux.Handle("GET "+base, httpx.Handler(func(w http.ResponseWriter, r *http.Request) error {
 		list, err := s.List(r.Context())
 		if err != nil {
 			return err
+		}
+		// ?fields=code,name,…: only those keys of each record (a lookup list: a fraction of the whole records).
+		if f := r.URL.Query().Get("fields"); f != "" {
+			slim, err := project(list, strings.Split(f, ","))
+			if err != nil {
+				return err
+			}
+			return httpx.JSON(w, http.StatusOK, slim)
 		}
 		return httpx.JSON(w, http.StatusOK, list)
 	}))
@@ -327,4 +349,33 @@ func Routes[T, I any](mux *http.ServeMux, base string, s *Service[T, I]) {
 		w.WriteHeader(http.StatusNoContent)
 		return nil
 	}))
+}
+
+// project keeps only the named keys of each record (unknown keys are ignored), in the records' order.
+func project[T any](list []T, keys []string) ([]map[string]json.RawMessage, error) {
+	want := map[string]bool{}
+	for _, k := range keys {
+		if k = strings.TrimSpace(k); k != "" {
+			want[k] = true
+		}
+	}
+	out := make([]map[string]json.RawMessage, 0, len(list))
+	for _, t := range list {
+		b, err := json.Marshal(t)
+		if err != nil {
+			return nil, err
+		}
+		var all map[string]json.RawMessage
+		if err := json.Unmarshal(b, &all); err != nil {
+			return nil, err
+		}
+		row := make(map[string]json.RawMessage, len(want))
+		for k, v := range all {
+			if want[k] {
+				row[k] = v
+			}
+		}
+		out = append(out, row)
+	}
+	return out, nil
 }

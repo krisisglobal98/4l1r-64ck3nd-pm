@@ -127,6 +127,7 @@ func run() error {
 	orglevel.Routes(mux, &orglevel.Service{Repo: orglevel.PostgresRepo{DB: db}, Tx: db, Codes: codes, Events: events})
 	unittype.Routes(mux, &unittype.Service{Repo: unittype.PostgresRepo{DB: db}, Tx: db, Codes: codes, Events: events})
 	orgunit.Routes(mux, &orgunit.Service{Repo: orgunit.PostgresRepo{DB: db}, Tx: db, Codes: codes, Events: events})
+	master.CountRoutes(mux)
 	master.Routes(mux, "/pm/masters/grades", grade.New(db))
 	master.Routes(mux, "/pm/masters/jabatan", jabatan.New(db))
 	master.Routes(mux, "/pm/masters/positions", position.New(db))
