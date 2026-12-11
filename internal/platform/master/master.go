@@ -287,6 +287,14 @@ func Routes[T, I any](mux *http.ServeMux, base string, s *Service[T, I]) {
 		if err != nil {
 			return err
 		}
+		// ?page=…: one page worked out here (search, filters, order, facets; see page.go).
+		if r.URL.Query().Has("page") {
+			all, err := records(list)
+			if err != nil {
+				return err
+			}
+			return httpx.JSON(w, http.StatusOK, paged(all, r.URL.Query()))
+		}
 		// ?fields=code,name,…: only those keys of each record (a lookup list: a fraction of the whole records).
 		if f := r.URL.Query().Get("fields"); f != "" {
 			slim, err := project(list, strings.Split(f, ","))
