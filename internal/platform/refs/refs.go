@@ -67,7 +67,23 @@ var usage = map[string][]user{
 	"account": {
 		{"akun di bawahnya", `SELECT count(*) FROM pm.account WHERE parent_id = $1 AND NOT is_deleted`},
 		{"kode biaya", `SELECT count(*) FROM pm.charge_code WHERE (revenue_account_id = $1 OR cost_account_id = $1) AND NOT is_deleted`},
+		{"jenis pajak", `SELECT count(*) FROM pm.tax_type WHERE $1 IN (output_vat_account_id, input_vat_account_id, wht_payable_account_id, wht_prepaid_account_id) AND NOT is_deleted`},
+		{"rekening perusahaan", `SELECT count(*) FROM pm.company_bank_account WHERE gl_account_id = $1 AND NOT is_deleted`},
+		{"aturan penentuan akun", `SELECT count(*) FROM pm.account_determination WHERE account_id = $1 AND NOT is_deleted`},
 	},
+	"coa_template":         {{"akun template", `SELECT count(*) FROM pm.coa_template_account WHERE coa_template_id = $1 AND NOT is_deleted`}},
+	"coa_template_account": {{"akun perusahaan", `SELECT count(*) FROM pm.account WHERE coa_template_account_id = $1 AND NOT is_deleted`}},
+	"legal_entity": {
+		{"tempat kegiatan usaha", `SELECT count(*) FROM pm.tax_registration WHERE legal_entity_id = $1 AND NOT is_deleted`},
+		{"dimensi", `SELECT count(*) FROM pm.dimension_entity WHERE legal_entity_id = $1`},
+		{"aturan penentuan akun", `SELECT count(*) FROM pm.account_determination WHERE legal_entity_id = $1 AND NOT is_deleted`},
+	},
+	"dimension": {
+		{"dimensi di bawahnya", `SELECT count(*) FROM pm.dimension WHERE parent_dimension_id = $1 AND NOT is_deleted`},
+		{"nilai dimensi", `SELECT count(*) FROM pm.dimension_value WHERE dimension_id = $1 AND NOT is_deleted`},
+		{"aturan dimensi akun", `SELECT count(*) FROM pm.account_dimension ad JOIN pm.account a ON a.id = ad.account_id WHERE ad.dimension_id = $1 AND NOT a.is_deleted`},
+	},
+	"dimension_value": {{"nilai di bawahnya", `SELECT count(*) FROM pm.dimension_value WHERE parent_value_id = $1 AND NOT is_deleted`}},
 	"org_level": {
 		{"unit", `SELECT count(*) FROM pm.org_unit WHERE org_level_id = $1 AND NOT is_deleted`},
 		{"jabatan", `SELECT count(*) FROM pm.jabatan WHERE org_level_id = $1 AND NOT is_deleted`},
@@ -89,6 +105,7 @@ var usage = map[string][]user{
 		{"nomor ekstensi", `SELECT count(*) FROM pm.phone_extension WHERE org_unit_id = $1 AND NOT is_deleted`},
 		{"alias unit", `SELECT count(*) FROM pm.unit_alias WHERE org_unit_id = $1 AND NOT is_deleted`},
 		{"lokasi kerja", `SELECT count(*) FROM pm.work_location WHERE org_unit_id = $1 AND NOT is_deleted`},
+		{"badan hukum", `SELECT count(*) FROM pm.legal_entity WHERE org_unit_id = $1 AND NOT is_deleted`},
 	},
 	"grade": {
 		{"jabatan", `SELECT count(*) FROM pm.jabatan WHERE grade_id = $1 AND NOT is_deleted`},
@@ -130,6 +147,8 @@ var usage = map[string][]user{
 		{"kode biaya", `SELECT count(DISTINCT x.id) FROM pm.charge_code x LEFT JOIN pm.charge_code_rate r ON r.charge_code_id = x.id WHERE (x.currency_id = $1 OR r.currency_id = $1) AND NOT x.is_deleted`},
 		{"rekening perusahaan", `SELECT count(*) FROM pm.company_bank_account WHERE currency_id = $1 AND NOT is_deleted`},
 		{"akun", `SELECT count(*) FROM pm.account WHERE currency_id = $1 AND NOT is_deleted`},
+		{"badan hukum", `SELECT count(*) FROM pm.legal_entity WHERE functional_currency_id = $1 AND NOT is_deleted`},
+		{"aturan penentuan akun", `SELECT count(*) FROM pm.account_determination WHERE currency_id = $1 AND NOT is_deleted`},
 	},
 	"country": {
 		{"kota", `SELECT count(*) FROM pm.city WHERE country_id = $1 AND NOT is_deleted`},

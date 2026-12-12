@@ -26,6 +26,7 @@ func importSpec(db *database.DB) *master.Import {
 			{Header: "Perusahaan Pemilik", Key: "unitCode", Convert: master.Lookup(db, "org_unit", "Unit", "code", "name"), Hint: "Kode atau nama unit perusahaan (lihat sheet Perusahaan). Kosong berarti semua perusahaan.", Width: 18},
 			{Header: "Keperluan", Key: "purpose", Choices: master.Labels(Purposes, PurposeLabels), Convert: master.ByLabel(PurposeLabels), Hint: "Kosong berarti Operasional.", Example: "Penerimaan", Width: 14},
 			{Header: "Rekening Utama Invoice", Key: "invoiceDefault", Choices: []string{"Ya", "Tidak"}, Convert: master.YesNo, Hint: "Ya bila dicetak di invoice; satu per mata uang dan perusahaan. Tidak untuk rekening Gaji/Pajak.", Example: "Tidak", Width: 14},
+			{Header: "No. Akun Buku Besar", Key: "glAccountCode", Convert: master.Lookup(db, "account", "Akun", "account_no", "code"), Hint: "No. akun Kas & Bank di Bagan Akun tempat uang rekening ini dibukukan (modul Accounting).", Example: "1-1110", Width: 14},
 			{Header: "Kode Akun", Key: "accountCode", Hint: "No. akun buku besar rekening ini (opsional), maks. 30 karakter.", Example: "1-1100", Width: 12},
 		}, master.TailColumns()),
 		Lists: func(ctx context.Context) ([]master.ImportList, error) {

@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"alir.local/pm-service/internal/coa"
 	"alir.local/pm-service/internal/platform/codeprefix"
 	"alir.local/pm-service/internal/platform/database"
 	"alir.local/pm-service/internal/platform/master"
@@ -38,6 +39,10 @@ type Account struct {
 	AccountCode    *string `json:"accountCode"`
 	// PrintNumber is the number as invoices print it ("244 3023 500"); none: AccountNumber.
 	PrintNumber *string `json:"printNumber"`
+	// GLAccount is the Kas & Bank account of the Bagan Akun its money posts to (Accounting role BANK).
+	GLAccountID   *string `json:"glAccountId"`
+	GLAccountCode *string `json:"glAccountCode"`
+	GLAccountNo   *string `json:"glAccountNo"`
 }
 
 type Input struct {
@@ -47,6 +52,7 @@ type Input struct {
 	InvoiceDefault                                              bool
 	BankID, CurrencyID                                          string
 	UnitID                                                      *string
+	GLAccountCode, GLAccountID                                  *string
 }
 
 var number = regexp.MustCompile(`^[A-Z0-9-]{4,34}$`)
@@ -72,6 +78,7 @@ func Parse(v record.Values) (Input, record.Problems) {
 	in.Purpose = record.ChoiceOr(v, "purpose", "Keperluan", Purposes, "operational", &p)
 	in.InvoiceDefault = record.Bool(v, "invoiceDefault", "Rekening utama di invoice", false, &p)
 	in.AccountCode = record.OptionalText(v, "accountCode", "Kode akun", 30, &p)
+	in.GLAccountCode = record.OptionalText(v, "glAccountCode", "Akun buku besar", record.MaxCode, &p)
 	if in.InvoiceDefault && (in.Purpose == "payroll" || in.Purpose == "tax") {
 		p.Add("invoiceDefault", "Rekening gaji atau pajak tidak dicetak di invoice.")
 	}
@@ -93,7 +100,7 @@ func values(x Account) record.Values {
 	v := record.ValuesOf(x.Base)
 	v["bankCode"], v["accountNumber"], v["accountName"], v["currencyCode"], v["purpose"], v["invoiceDefault"] = x.BankCode, x.AccountNumber, x.AccountName, x.CurrencyCode, x.Purpose, x.InvoiceDefault
 	v["branch"], v["unitCode"], v["accountCode"] = record.Opt(x.Branch), record.Opt(x.UnitCode), record.Opt(x.AccountCode)
-	v["printNumber"] = record.Opt(x.PrintNumber)
+	v["printNumber"], v["glAccountCode"] = record.Opt(x.PrintNumber), record.Opt(x.GLAccountCode)
 	return v
 }
 
@@ -139,6 +146,17 @@ func check(ctx context.Context, db *database.DB, in *Input, stored *Account, p r
 	if unit != nil {
 		in.UnitID = &unit.ID
 	}
+	var keptGL *string
+	if stored != nil {
+		keptGL = stored.GLAccountID
+	}
+	gl, err := coa.Pick(ctx, db, "glAccountCode", "Akun buku besar", in.GLAccountCode, keptGL, []string{"cash_bank"}, &p)
+	if err != nil {
+		return p, err
+	}
+	if gl != nil {
+		in.GLAccountID = &gl.ID
+	}
 	if bank != nil {
 		in.BankID = bank.ID
 		if in.AccountNumber != "" && !p.Has("accountNumber") {
@@ -171,13 +189,14 @@ func check(ctx context.Context, db *database.DB, in *Input, stored *Account, p r
 type repo struct{ db *database.DB }
 
 var sel = `SELECT ` + record.ColumnsAs("x") + `, x.bank_id, b.code, x.account_number, x.account_name, x.currency_id, c.code, x.branch,
-	x.org_unit_id, u.code, x.purpose, x.is_invoice_default, x.account_code, x.print_number
-	FROM pm.company_bank_account x JOIN pm.bank b ON b.id = x.bank_id JOIN pm.currency c ON c.id = x.currency_id LEFT JOIN pm.org_unit u ON u.id = x.org_unit_id`
+	x.org_unit_id, u.code, x.purpose, x.is_invoice_default, x.account_code, x.print_number, x.gl_account_id, ga.code, ga.account_no
+	FROM pm.company_bank_account x JOIN pm.bank b ON b.id = x.bank_id JOIN pm.currency c ON c.id = x.currency_id LEFT JOIN pm.org_unit u ON u.id = x.org_unit_id
+	LEFT JOIN pm.account ga ON ga.id = x.gl_account_id`
 
 func scan(row pgx.Row) (Account, error) {
 	var x Account
 	return x, x.Scan(row, &x.BankID, &x.BankCode, &x.AccountNumber, &x.AccountName, &x.CurrencyID, &x.CurrencyCode, &x.Branch,
-		&x.UnitID, &x.UnitCode, &x.Purpose, &x.InvoiceDefault, &x.AccountCode, &x.PrintNumber)
+		&x.UnitID, &x.UnitCode, &x.Purpose, &x.InvoiceDefault, &x.AccountCode, &x.PrintNumber, &x.GLAccountID, &x.GLAccountCode, &x.GLAccountNo)
 }
 
 func (r repo) List(ctx context.Context) ([]Account, error) {
@@ -199,10 +218,10 @@ func (r repo) byID(ctx context.Context, id string) (Account, error) {
 func (r repo) Insert(ctx context.Context, in Input, actor string) (Account, error) {
 	var id string
 	if err := r.db.Q(ctx).QueryRow(ctx, `INSERT INTO pm.company_bank_account (code, name, description, is_active, valid_from, valid_to, created_by,
-		bank_id, account_number, account_name, currency_id, branch, org_unit_id, purpose, is_invoice_default, account_code, print_number)
-		VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING id`,
+		bank_id, account_number, account_name, currency_id, branch, org_unit_id, purpose, is_invoice_default, account_code, print_number, gl_account_id)
+		VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING id`,
 		in.Code, in.Name, in.Description, in.Active, in.ValidFrom, in.ValidTo, actor,
-		in.BankID, in.AccountNumber, in.AccountName, in.CurrencyID, in.Branch, in.UnitID, in.Purpose, in.InvoiceDefault, in.AccountCode, in.PrintNumber).Scan(&id); err != nil {
+		in.BankID, in.AccountNumber, in.AccountName, in.CurrencyID, in.Branch, in.UnitID, in.Purpose, in.InvoiceDefault, in.AccountCode, in.PrintNumber, in.GLAccountID).Scan(&id); err != nil {
 		return Account{}, err
 	}
 	return r.byID(ctx, id)
@@ -211,9 +230,9 @@ func (r repo) Insert(ctx context.Context, in Input, actor string) (Account, erro
 func (r repo) Update(ctx context.Context, id string, in Input, actor string) (Account, error) {
 	if err := master.Exec(ctx, r.db, `UPDATE pm.company_bank_account SET name = $2, description = $3, is_active = $4, valid_from = $5::date, valid_to = $6::date,
 		bank_id = $7, account_number = $8, account_name = $9, currency_id = $10, branch = $11, org_unit_id = $12, purpose = $13,
-		is_invoice_default = $14, account_code = $15, print_number = $17, updated_at = now(), updated_by = $16, version = version + 1 WHERE id = $1 AND NOT is_deleted`,
+		is_invoice_default = $14, account_code = $15, print_number = $17, gl_account_id = $18, updated_at = now(), updated_by = $16, version = version + 1 WHERE id = $1 AND NOT is_deleted`,
 		id, in.Name, in.Description, in.Active, in.ValidFrom, in.ValidTo,
-		in.BankID, in.AccountNumber, in.AccountName, in.CurrencyID, in.Branch, in.UnitID, in.Purpose, in.InvoiceDefault, in.AccountCode, actor, in.PrintNumber); err != nil {
+		in.BankID, in.AccountNumber, in.AccountName, in.CurrencyID, in.Branch, in.UnitID, in.Purpose, in.InvoiceDefault, in.AccountCode, actor, in.PrintNumber, in.GLAccountID); err != nil {
 		return Account{}, err
 	}
 	return r.byID(ctx, id)

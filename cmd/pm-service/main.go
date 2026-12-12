@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"alir.local/pm-service/internal/acctdetermination"
 	"alir.local/pm-service/internal/agendatype"
 	"alir.local/pm-service/internal/approvalrule"
 	"alir.local/pm-service/internal/approvalsetting"
@@ -24,6 +25,7 @@ import (
 	"alir.local/pm-service/internal/chargecode"
 	"alir.local/pm-service/internal/city"
 	"alir.local/pm-service/internal/coa"
+	"alir.local/pm-service/internal/coatemplate"
 	"alir.local/pm-service/internal/commodity"
 	"alir.local/pm-service/internal/companyaccount"
 	"alir.local/pm-service/internal/companyprofile"
@@ -32,6 +34,7 @@ import (
 	"alir.local/pm-service/internal/currency"
 	"alir.local/pm-service/internal/customflow"
 	"alir.local/pm-service/internal/delegation"
+	"alir.local/pm-service/internal/dimension"
 	"alir.local/pm-service/internal/documenttype"
 	"alir.local/pm-service/internal/educationlevel"
 	"alir.local/pm-service/internal/employee"
@@ -44,6 +47,7 @@ import (
 	"alir.local/pm-service/internal/holiday"
 	"alir.local/pm-service/internal/incoterm"
 	"alir.local/pm-service/internal/jabatan"
+	"alir.local/pm-service/internal/legalentity"
 	"alir.local/pm-service/internal/location"
 	"alir.local/pm-service/internal/meetingroom"
 	"alir.local/pm-service/internal/numbering"
@@ -72,6 +76,7 @@ import (
 	"alir.local/pm-service/internal/securitylevel"
 	"alir.local/pm-service/internal/servicetype"
 	"alir.local/pm-service/internal/sysparam"
+	"alir.local/pm-service/internal/taxregistration"
 	"alir.local/pm-service/internal/taxtype"
 	"alir.local/pm-service/internal/unitreceiver"
 	"alir.local/pm-service/internal/unittype"
@@ -152,6 +157,17 @@ func run() error {
 	formsetting.Routes(mux, db)
 	approvalsetting.Routes(mux, db)
 	master.Routes(mux, "/pm/masters/accounts", coa.New(db))
+	// Accounting foundation: Template COA (global) and applying it, Badan Hukum, Tempat Kegiatan Usaha, Dimensi, Nilai
+	// Dimensi, Penentuan Akun (the books live in ALIR_ACCOUNTING_SERVICE).
+	master.Routes(mux, "/pm/masters/coa-templates", coatemplate.New(db))
+	master.Routes(mux, "/pm/masters/coa-template-accounts", coatemplate.NewAccounts(db))
+	coatemplate.ApplyRoutes(mux, db)
+	master.Routes(mux, "/pm/masters/legal-entities", legalentity.New(db))
+	legalentity.BooksRoutes(mux, db)
+	master.Routes(mux, "/pm/masters/tax-registrations", taxregistration.New(db))
+	master.Routes(mux, "/pm/masters/dimensions", dimension.New(db))
+	master.Routes(mux, "/pm/masters/dimension-values", dimension.NewValues(db))
+	master.Routes(mux, "/pm/masters/account-determinations", acctdetermination.New(db))
 	// Keuangan & Pajak, Geografi & Lokasi (reference masters every module shares)
 	master.Routes(mux, "/pm/masters/currencies", currency.New(db))
 	master.Routes(mux, "/pm/masters/countries", country.New(db))

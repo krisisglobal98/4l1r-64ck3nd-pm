@@ -309,6 +309,12 @@ var Numberings = []struct{ DocType, Name, Module, Pattern, Reset, Scope string }
 	{"ARS", "Nomor Arsip", "e-archive", "ARS/{KLAS}/{YYYY}/{SEQ:5}", "yearly", "class"},
 	// Buku Tamu: one counter for the company; a company may count per building instead (scope building, token {GDG}).
 	{"VIS.VISIT", "Kunjungan Tamu", "visitor", "VIS/{SEQ:4}/{MM}/{YY}", "monthly", "global"},
+	// Accounting: one counter per legal entity ({PT} = its Singkatan) and fiscal year.
+	{"ACCT.JV", "Jurnal Umum (manual)", "accounting", "{PT}/JV/{YY}/{SEQ:5}", "yearly", "company"},
+	{"ACCT.JA", "Jurnal Otomatis", "accounting", "{PT}/JA/{YY}/{SEQ:6}", "yearly", "company"},
+	{"ACCT.RV", "Jurnal Balik", "accounting", "{PT}/RV/{YY}/{SEQ:5}", "yearly", "company"},
+	{"ACCT.OB", "Jurnal Saldo Awal", "accounting", "{PT}/OB/{YYYY}/{SEQ:3}", "yearly", "company"},
+	{"ACCT.CL", "Jurnal Penutup", "accounting", "{PT}/CL/{YYYY}/{SEQ:3}", "yearly", "company"},
 	// Employee Self Service: the letters of Layanan HR (Jenis Layanan Karyawan names the format of each).
 	{"ESS.SKK", "Surat Keterangan Kerja", "employee-self-service", "SKK/HR/{SEQ:4}/{MM}/{YYYY}", "monthly", "global"},
 	{"ESS.SKP", "Surat Keterangan Penghasilan", "employee-self-service", "SKP/HR/{SEQ:4}/{MM}/{YYYY}", "monthly", "global"},

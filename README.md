@@ -288,6 +288,35 @@ the JSON (see `migrations/000001_org_level.up.sql` and `internal/platform/record
   a different stored version answers 409 `STALE` and nothing is written. Without `version` the last save wins.
 - **Text** is trimmed (names), must be valid UTF-8 without NUL, and keeps its line breaks (descriptions).
 
+## Accounting foundation (migration 000050)
+
+The books live in `../ALIR_ACCOUNTING_SERVICE`; the masters they rest on live here (Accounting & Finance concept v3).
+
+| Master | Path | Code | Notes |
+|---|---|---|---|
+| Template COA (global) | `/pm/masters/coa-templates` | MTC### | one standard chart per group or business type; platform administrator only |
+| Akun Template COA (global) | `/pm/masters/coa-template-accounts` | MTA##### | number, type, parent number, `allowDetail` (company may add detail accounts under this header), control kind, cash-flow category |
+| Badan Hukum | `/pm/masters/legal-entities` | MBH### | one per company unit (level Perusahaan); NPWP unique; functional currency, fiscal year start month, reporting standard (`sak_ep` default, `sak_indonesia`, `sak_emkm`), book start date |
+| Tempat Kegiatan Usaha | `/pm/masters/tax-registrations` | MKU### | one `pusat` per legal entity (NITKU = NPWP + 000000 when empty); branches' NITKU must start with the NPWP |
+| Dimensi | `/pm/masters/dimensions` | MDM### | core CC (org units), PC, PRJ seeded per company and fixed; own ones with a parent dimension (no loops) |
+| Nilai Dimensi | `/pm/masters/dimension-values` | MND##### | value of a list dimension; parent value from the parent dimension; attributes `key=value; ...` |
+| Penentuan Akun | `/pm/masters/account-determinations` | MPK#### | role (RECEIVABLE, REVENUE, OUTPUT_VAT, BANK, ...) → account, optionally per module, document type, legal entity, currency, charge group; the account type must suit the role; one rule per set of conditions |
+
+- `POST /pm/coa-templates/{code}/apply` (pm.account create): links the company's accounts with the template's numbers,
+  adds the missing ones (parents first) and lists the company's own accounts. A company follows one template; template
+  accounts then change only status, description, validity and dimension rules, are never deleted, and new own accounts
+  are detail accounts under an `allowDetail` header.
+- Bagan Akun gains `controlKind` (receivable/payable/asset/inventory/bank: modules only), `cashFlowCategory` and
+  `dimensions` (rows of dimension + required/forbidden).
+- Default accounts: Jenis Pajak `outputVatAccountCode`/`inputVatAccountCode` (PPN) or `whtPayableAccountCode`/
+  `whtPrepaidAccountCode` (PPh); Rekening Bank Perusahaan `glAccountCode` (Kas & Bank).
+- `POST /pm/legal-entities/{code}/books-open` (pm.legalEntity update; the Accounting service): status `books_open`;
+  then the start date, functional currency and fiscal year stay, and the entity is not deleted.
+- System Parameters (module accounting): `ACCT_DEFAULT_LEGAL_ENTITY`, `ACCT_SOFT_CLOSE_DAYS`, `ACCT_REOPEN_HOURS`,
+  `ACCT_FX_RATE_TYPE`. Format Penomoran seeds `ACCT.JV`, `ACCT.JA`, `ACCT.RV`, `ACCT.OB`, `ACCT.CL` (scope company, `{PT}` =
+  the legal entity's Singkatan).
+- e2e: `test/e2e/accounting_test.go` (AF01–AF09, AFN01–AFN05, AFS01–AFS02).
+
 ## Tests
 | Command | What | Database |
 |---|---|---|

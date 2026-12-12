@@ -6,6 +6,7 @@ package coa
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"alir.local/pm-service/internal/platform/apperr"
 	"alir.local/pm-service/internal/platform/codeprefix"
 	"alir.local/pm-service/internal/platform/database"
 	"alir.local/pm-service/internal/platform/master"
@@ -42,6 +44,30 @@ func NormalBalance(t string) string {
 	return "credit"
 }
 
+// ControlKinds mark the accounts only a module journals to (their subledger keeps the detail): a manual journal
+// never posts to them, so the subledger and the general ledger always agree.
+var (
+	ControlKinds  = []string{"none", "receivable", "payable", "asset", "inventory", "bank"}
+	ControlLabels = map[string]string{"none": "Bukan akun kontrol", "receivable": "Piutang", "payable": "Utang", "asset": "Aset tetap",
+		"inventory": "Persediaan", "bank": "Kas & bank"}
+	// CashFlowCategories group cash-flow lines (direct method) by the account a cash line is posted against.
+	CashFlowCategories = []string{"none", "operating", "investing", "financing"}
+	CashFlowLabels     = map[string]string{"none": "Tidak dikategorikan", "operating": "Operasi", "investing": "Investasi", "financing": "Pendanaan"}
+	// DimensionRules: what a journal line on the account does with a dimension (others are optional).
+	DimensionRules      = []string{"required", "forbidden"}
+	DimensionRuleLabels = map[string]string{"required": "Wajib", "forbidden": "Dilarang"}
+)
+
+// DimensionRule is one dimension rule of an account.
+type DimensionRule struct {
+	DimensionCode  string `json:"dimensionCode"`
+	DimensionAlias string `json:"dimensionAlias"`
+	Rule           string `json:"rule"`
+	dimensionID    string
+}
+
+const maxDimensionRules = 20
+
 // Revenue / Cost are the types a Kode Biaya's revenue and cost accounts may have.
 var (
 	Revenue = []string{"revenue", "other_income"}
@@ -50,14 +76,19 @@ var (
 
 type Account struct {
 	record.Base
-	AccountNo     string  `json:"accountNo"`
-	AccountType   string  `json:"accountType"`
-	NormalBalance string  `json:"normalBalance"`
-	Header        bool    `json:"header"`
-	ParentID      *string `json:"parentId"`
-	ParentCode    *string `json:"parentCode"`
-	CurrencyID    *string `json:"currencyId"`
-	CurrencyCode  *string `json:"currencyCode"`
+	AccountNo        string          `json:"accountNo"`
+	AccountType      string          `json:"accountType"`
+	NormalBalance    string          `json:"normalBalance"`
+	Header           bool            `json:"header"`
+	ParentID         *string         `json:"parentId"`
+	ParentCode       *string         `json:"parentCode"`
+	CurrencyID       *string         `json:"currencyId"`
+	CurrencyCode     *string         `json:"currencyCode"`
+	ControlKind      string          `json:"controlKind"`
+	CashFlowCategory string          `json:"cashFlowCategory"`
+	AllowDetail      bool            `json:"allowDetail"`
+	TemplateAccount  *string         `json:"templateAccountId"` // the Template COA account it follows; fixed by the group
+	Dimensions       []DimensionRule `json:"dimensions"`
 }
 
 type Input struct {
@@ -66,6 +97,9 @@ type Input struct {
 	Header                   bool
 	ParentCode, CurrencyCode *string
 	ParentID, CurrencyID     *string
+	ControlKind              string
+	CashFlowCategory         string
+	Dimensions               []DimensionRule
 }
 
 var accountNo = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z.\-]*$`)
@@ -81,6 +115,23 @@ func Parse(v record.Values) (Input, record.Problems) {
 	in.Header = record.Bool(v, "header", "Akun induk", false, &p)
 	in.ParentCode = record.OptionalText(v, "parentCode", "Akun induk", record.MaxCode, &p)
 	in.CurrencyCode = record.OptionalText(v, "currencyCode", "Mata uang", record.MaxCode, &p)
+	in.ControlKind = record.ChoiceOr(v, "controlKind", "Akun kontrol", ControlKinds, "none", &p)
+	in.CashFlowCategory = record.ChoiceOr(v, "cashFlowCategory", "Kategori arus kas", CashFlowCategories, "none", &p)
+	if in.Header && in.ControlKind != "none" {
+		p.Add("controlKind", "Akun induk tidak dijurnal, jadi bukan akun kontrol.")
+	}
+	seen := map[string]bool{}
+	for i, r := range record.Rows(v, "dimensions", "Aturan dimensi", maxDimensionRules, &p) {
+		var q record.Problems
+		d := DimensionRule{DimensionCode: record.RequiredText(r, "dimensionCode", "Dimensi", record.MaxCode, &q), Rule: record.Choice(r, "rule", "Aturan", DimensionRules, &q)}
+		if k := strings.ToLower(d.DimensionCode); k != "" && seen[k] {
+			q.Add("dimensionCode", "Dimensi ini sudah diatur di baris lain.")
+		} else {
+			seen[k] = true
+		}
+		record.AddRow(&p, "dimensions", "Aturan dimensi", i, q)
+		in.Dimensions = append(in.Dimensions, d)
+	}
 	return in, p
 }
 
@@ -88,6 +139,12 @@ func values(x Account) record.Values {
 	v := record.ValuesOf(x.Base)
 	v["accountNo"], v["accountType"], v["header"] = x.AccountNo, x.AccountType, x.Header
 	v["parentCode"], v["currencyCode"] = record.Opt(x.ParentCode), record.Opt(x.CurrencyCode)
+	v["controlKind"], v["cashFlowCategory"] = x.ControlKind, x.CashFlowCategory
+	rows := make([]any, len(x.Dimensions))
+	for i, d := range x.Dimensions {
+		rows[i] = map[string]any{"dimensionCode": d.DimensionCode, "rule": d.Rule}
+	}
+	v["dimensions"] = rows
 	return v
 }
 
@@ -174,7 +231,29 @@ func New(db *database.DB) *master.Service[Account, Input] {
 				if cur != nil {
 					in.CurrencyID = &cur.ID
 				}
-				return p, nil
+				for i := range in.Dimensions {
+					d := &in.Dimensions[i]
+					if d.DimensionCode == "" {
+						continue
+					}
+					r, err := refs.Pick(ctx, db, "dimension", record.RowField("dimensions", i, "dimensionCode"), "Dimensi", &d.DimensionCode, nil, &p)
+					if err != nil {
+						return p, err
+					}
+					if r != nil {
+						d.dimensionID = r.ID
+					}
+				}
+				if in.Header && len(in.Dimensions) > 0 {
+					p.Add("dimensions", "Akun induk tidak dijurnal; aturan dimensi diisi di akun detail.")
+				}
+				return checkTemplate(ctx, db, in, stored, p)
+			},
+			BeforeDelete: func(_ context.Context, stored Account) error {
+				if stored.TemplateAccount != nil {
+					return apperr.Conflict("TEMPLATE_ACCOUNT", fmt.Sprintf("Akun %s berasal dari Template COA grup; tidak dapat dihapus. Nonaktifkan saja.", stored.AccountNo))
+				}
+				return nil
 			},
 		},
 		Repo: repo{db}, DB: db, Codes: codeprefix.Postgres{DB: db}, Events: outbox.Writer{DB: db},
@@ -183,12 +262,21 @@ func New(db *database.DB) *master.Service[Account, Input] {
 
 type repo struct{ db *database.DB }
 
-var sel = `SELECT ` + record.ColumnsAs("x") + `, x.account_no, x.account_type, x.normal_balance, x.is_header, x.parent_id, pa.code, x.currency_id, c.code
+var sel = `SELECT ` + record.ColumnsAs("x") + `, x.account_no, x.account_type, x.normal_balance, x.is_header, x.parent_id, pa.code, x.currency_id, c.code,
+	x.control_kind, x.cash_flow_category, x.allow_detail, x.coa_template_account_id,
+	coalesce((SELECT json_agg(json_build_object('dimensionCode', d.code, 'dimensionAlias', d.alias, 'rule', ad.rule) ORDER BY d.sort_order, d.code)
+		FROM pm.account_dimension ad JOIN pm.dimension d ON d.id = ad.dimension_id WHERE ad.account_id = x.id), '[]')
 	FROM pm.account x LEFT JOIN pm.account pa ON pa.id = x.parent_id LEFT JOIN pm.currency c ON c.id = x.currency_id`
 
 func scan(row pgx.Row) (Account, error) {
 	var x Account
-	return x, x.Scan(row, &x.AccountNo, &x.AccountType, &x.NormalBalance, &x.Header, &x.ParentID, &x.ParentCode, &x.CurrencyID, &x.CurrencyCode)
+	var dims []byte
+	if err := x.Scan(row, &x.AccountNo, &x.AccountType, &x.NormalBalance, &x.Header, &x.ParentID, &x.ParentCode, &x.CurrencyID, &x.CurrencyCode,
+		&x.ControlKind, &x.CashFlowCategory, &x.AllowDetail, &x.TemplateAccount, &dims); err != nil {
+		return x, err
+	}
+	x.Dimensions = []DimensionRule{}
+	return x, json.Unmarshal(dims, &x.Dimensions)
 }
 
 func (r repo) List(ctx context.Context) ([]Account, error) {
@@ -210,9 +298,13 @@ func (r repo) byID(ctx context.Context, id string) (Account, error) {
 func (r repo) Insert(ctx context.Context, in Input, actor string) (Account, error) {
 	var id string
 	if err := r.db.Q(ctx).QueryRow(ctx, `INSERT INTO pm.account (code, name, description, is_active, valid_from, valid_to, created_by,
-		account_no, account_type, normal_balance, is_header, parent_id, currency_id) VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+		account_no, account_type, normal_balance, is_header, parent_id, currency_id, control_kind, cash_flow_category)
+		VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
 		in.Code, in.Name, in.Description, in.Active, in.ValidFrom, in.ValidTo, actor, in.AccountNo, in.AccountType, NormalBalance(in.AccountType), in.Header,
-		in.ParentID, in.CurrencyID).Scan(&id); err != nil {
+		in.ParentID, in.CurrencyID, in.ControlKind, in.CashFlowCategory).Scan(&id); err != nil {
+		return Account{}, err
+	}
+	if err := r.saveDimensions(ctx, id, in.Dimensions); err != nil {
 		return Account{}, err
 	}
 	return r.byID(ctx, id)
@@ -221,8 +313,11 @@ func (r repo) Insert(ctx context.Context, in Input, actor string) (Account, erro
 func (r repo) Update(ctx context.Context, id string, in Input, actor string) (Account, error) {
 	if err := master.Exec(ctx, r.db, `UPDATE pm.account SET name = $2, description = $3, is_active = $4, valid_from = $5::date, valid_to = $6::date,
 		account_no = $7, account_type = $8, normal_balance = $9, is_header = $10, parent_id = $11, currency_id = $12, updated_at = now(), updated_by = $13,
-		version = version + 1 WHERE id = $1 AND NOT is_deleted`, id, in.Name, in.Description, in.Active, in.ValidFrom, in.ValidTo, in.AccountNo, in.AccountType,
-		NormalBalance(in.AccountType), in.Header, in.ParentID, in.CurrencyID, actor); err != nil {
+		control_kind = $14, cash_flow_category = $15, version = version + 1 WHERE id = $1 AND NOT is_deleted`, id, in.Name, in.Description, in.Active, in.ValidFrom,
+		in.ValidTo, in.AccountNo, in.AccountType, NormalBalance(in.AccountType), in.Header, in.ParentID, in.CurrencyID, actor, in.ControlKind, in.CashFlowCategory); err != nil {
+		return Account{}, err
+	}
+	if err := r.saveDimensions(ctx, id, in.Dimensions); err != nil {
 		return Account{}, err
 	}
 	return r.byID(ctx, id)
@@ -230,6 +325,55 @@ func (r repo) Update(ctx context.Context, id string, in Input, actor string) (Ac
 
 func (r repo) SoftDelete(ctx context.Context, id, actor string) error {
 	return master.SoftDelete(ctx, r.db, "account", id, actor)
+}
+
+func (r repo) saveDimensions(ctx context.Context, id string, rules []DimensionRule) error {
+	if _, err := r.db.Q(ctx).Exec(ctx, `DELETE FROM pm.account_dimension WHERE account_id = $1`, id); err != nil {
+		return err
+	}
+	for _, d := range rules {
+		if _, err := r.db.Q(ctx).Exec(ctx, `INSERT INTO pm.account_dimension (account_id, dimension_id, rule) VALUES ($1, $2, $3)`, id, d.dimensionID, d.Rule); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkTemplate keeps the group chart (K3): an account that follows a Template COA account changes only its status,
+// description, validity and dimension rules; once a company follows a template, a new account of its own is a detail
+// account under a header the template allows.
+func checkTemplate(ctx context.Context, db *database.DB, in *Input, stored *Account, p record.Problems) (record.Problems, error) {
+	if stored != nil && stored.TemplateAccount != nil {
+		same := func(a, b *string) bool { return (a == nil && b == nil) || (a != nil && b != nil && *a == *b) }
+		if in.Name != stored.Name || !strings.EqualFold(in.AccountNo, stored.AccountNo) || in.AccountType != stored.AccountType || in.Header != stored.Header ||
+			!same(in.ParentID, stored.ParentID) || in.ControlKind != stored.ControlKind || in.CashFlowCategory != stored.CashFlowCategory {
+			p.Add("name", "Akun ini berasal dari Template COA grup: nama, nomor, tipe, induk, akun kontrol, dan kategori arus kas mengikuti template. Yang dapat diubah: status, keterangan, masa berlaku, dan aturan dimensi.")
+		}
+		return p, nil
+	}
+	var follows bool
+	if err := db.Q(ctx).QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pm.account WHERE coa_template_account_id IS NOT NULL AND NOT is_deleted)`).Scan(&follows); err != nil {
+		return p, err
+	}
+	if !follows || p.Has("parentCode") {
+		return p, nil
+	}
+	if in.Header {
+		p.Add("header", "Bagan Akun mengikuti Template COA grup; perusahaan hanya menambah akun detail di bawah akun induk yang diizinkan template.")
+		return p, nil
+	}
+	if in.ParentID == nil {
+		p.Add("parentCode", "Bagan Akun mengikuti Template COA grup; pilih akun induk yang diizinkan template (Boleh akun rinci).")
+		return p, nil
+	}
+	var allow bool
+	if err := db.Q(ctx).QueryRow(ctx, `SELECT allow_detail FROM pm.account WHERE id = $1`, *in.ParentID).Scan(&allow); err != nil {
+		return p, err
+	}
+	if !allow {
+		p.Add("parentCode", "Template COA grup tidak mengizinkan akun rinci perusahaan di bawah akun induk ini.")
+	}
+	return p, nil
 }
 
 // Pick resolves an account reference of another master (a Kode Biaya's revenue or cost account): it must exist, be a

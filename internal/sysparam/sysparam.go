@@ -37,7 +37,7 @@ type Input struct {
 }
 
 // Modules a parameter belongs to.
-var Modules = []string{"umum", "freight-forwarding", "finance", "hr", "visitor", "phone"}
+var Modules = []string{"umum", "freight-forwarding", "finance", "hr", "visitor", "accounting", "phone"}
 
 // isoCodes checks a comma-separated list of 1..max currency ISO codes (3 letters, e.g. IDR,USD).
 func isoCodes(max int) func(string) string {
@@ -110,6 +110,34 @@ var Known = map[string]struct {
 			return ""
 		}
 		return "Nilai: TIDAK_AKTIF, EXCHANGERATE_API, ECB, atau BI_JISDOR."
+	}},
+	// Accounting: the legal entity (Badan Hukum code or Singkatan) of module documents that name none; working days of
+	// soft close after a month ends (only adjusting journals then); hours a reopened period stays open; the Kurs rate
+	// type used to revalue foreign-currency balances.
+	"ACCT_DEFAULT_LEGAL_ENTITY": {"accounting", func(v string) string {
+		if t := strings.TrimSpace(v); t == "" || len(t) > 40 || strings.ContainsAny(t, " \t") {
+			return "Isi kode atau singkatan Badan Hukum, mis. MBH001 atau GEX."
+		}
+		return ""
+	}},
+	"ACCT_SOFT_CLOSE_DAYS": {"accounting", func(v string) string {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err != nil || n < 0 || n > 20 {
+			return "Jumlah hari kerja 0–20."
+		}
+		return ""
+	}},
+	"ACCT_REOPEN_HOURS": {"accounting", func(v string) string {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err != nil || n < 1 || n > 168 {
+			return "Jumlah jam 1–168."
+		}
+		return ""
+	}},
+	"ACCT_FX_RATE_TYPE": {"accounting", func(v string) string {
+		switch strings.TrimSpace(v) {
+		case "bi_middle", "tax", "market", "bank_buy", "bank_sell", "internal":
+			return ""
+		}
+		return "Nilai: bi_middle, tax, market, bank_buy, bank_sell, atau internal (jenis kurs di master Kurs)."
 	}},
 	"BASE_CURRENCY":      {"umum", isoCodes(1)},
 	"ALLOWED_CURRENCIES": {"umum", isoCodes(20)},

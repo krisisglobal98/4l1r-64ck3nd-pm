@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"alir.local/pm-service/internal/coa"
 	"alir.local/pm-service/internal/platform/access"
 	"alir.local/pm-service/internal/platform/apperr"
 	"alir.local/pm-service/internal/platform/codeprefix"
@@ -37,6 +38,25 @@ type TaxType struct {
 	TaxCode      *string `json:"taxCode"`
 	// Inclusive: the price already holds the tax (PPN taken out of the amount, not added on top).
 	Inclusive bool `json:"inclusive"`
+	// Default accounts of the Accounting module: PPN Keluaran / Masukan for an added tax, utang PPh / PPh dibayar
+	// dimuka for a withheld one (a Penentuan Akun rule may still choose another).
+	OutputVATAccountCode  *string `json:"outputVatAccountCode"`
+	InputVATAccountCode   *string `json:"inputVatAccountCode"`
+	WHTPayableAccountCode *string `json:"whtPayableAccountCode"`
+	WHTPrepaidAccountCode *string `json:"whtPrepaidAccountCode"`
+	accountIDs            [4]*string
+}
+
+// accountFields are the default account fields: key, label, account types.
+var accountFields = []struct {
+	key, label string
+	types      []string
+	added      bool
+}{
+	{"outputVatAccountCode", "Akun PPN Keluaran", []string{"other_current_liability"}, true},
+	{"inputVatAccountCode", "Akun PPN Masukan", []string{"other_current_asset"}, true},
+	{"whtPayableAccountCode", "Akun utang PPh", []string{"other_current_liability"}, false},
+	{"whtPrepaidAccountCode", "Akun PPh dibayar dimuka", []string{"other_current_asset"}, false},
 }
 
 type Input struct {
@@ -47,6 +67,8 @@ type Input struct {
 	Method    string
 	TaxCode   *string
 	Inclusive bool
+	Accounts  [4]*string // codes, in accountFields order
+	AccountID [4]*string
 }
 
 func Parse(v record.Values) (Input, record.Problems) {
@@ -78,6 +100,16 @@ func Parse(v record.Values) (Input, record.Problems) {
 	if in.Inclusive && in.Method != "added" && !p.Has("method") {
 		p.Add("inclusive", "Harga termasuk pajak hanya untuk pajak yang ditambahkan ke tagihan (PPN).")
 	}
+	for i, f := range accountFields {
+		in.Accounts[i] = record.OptionalText(v, f.key, f.label, record.MaxCode, &p)
+		if in.Accounts[i] != nil && f.added != (in.Method == "added") && !p.Has("method") {
+			if f.added {
+				p.Add(f.key, "Akun PPN hanya untuk pajak yang ditambahkan ke tagihan.")
+			} else {
+				p.Add(f.key, "Akun PPh hanya untuk pajak yang dipotong.")
+			}
+		}
+	}
 	return in, p
 }
 
@@ -85,6 +117,8 @@ func values(x TaxType) record.Values {
 	v := record.ValuesOf(x.Base)
 	v["category"], v["ratePct"], v["basePct"], v["method"], v["taxCode"] = x.Category, x.RatePct, x.BasePct, x.Method, nil
 	v["inclusive"] = x.Inclusive
+	v["outputVatAccountCode"], v["inputVatAccountCode"] = record.Opt(x.OutputVATAccountCode), record.Opt(x.InputVATAccountCode)
+	v["whtPayableAccountCode"], v["whtPrepaidAccountCode"] = record.Opt(x.WHTPayableAccountCode), record.Opt(x.WHTPrepaidAccountCode)
 	if x.TaxCode != nil {
 		v["taxCode"] = *x.TaxCode
 	}
@@ -97,6 +131,22 @@ func New(db *database.DB) *master.Service[TaxType, Input] {
 			Menu: "pm.taxType", Table: "tax_type", Noun: "Jenis pajak", Import: importSpec(db),
 			Base: func(x *TaxType) *record.Base { return &x.Base }, Values: values, Parse: Parse,
 			SetCode: func(in *Input, c string) { in.Code = c },
+			Check: func(ctx context.Context, in *Input, stored *TaxType, p record.Problems) (record.Problems, error) {
+				for i, f := range accountFields {
+					var kept *string
+					if stored != nil {
+						kept = stored.accountIDs[i]
+					}
+					r, err := coa.Pick(ctx, db, f.key, f.label, in.Accounts[i], kept, f.types, &p)
+					if err != nil {
+						return p, err
+					}
+					if r != nil {
+						in.AccountID[i] = &r.ID
+					}
+				}
+				return p, nil
+			},
 		},
 		Repo: repo{db}, DB: db, Codes: codeprefix.Postgres{DB: db}, Events: outbox.Writer{DB: db},
 	}
@@ -104,11 +154,17 @@ func New(db *database.DB) *master.Service[TaxType, Input] {
 
 type repo struct{ db *database.DB }
 
-var cols = record.Columns + `, category, rate_pct, base_pct, method, tax_code, is_inclusive`
+var cols = record.Columns + `, category, rate_pct, base_pct, method, tax_code, is_inclusive, output_vat_account_id, input_vat_account_id,
+	wht_payable_account_id, wht_prepaid_account_id,
+	(SELECT a.code FROM pm.account a WHERE a.id = output_vat_account_id) AS output_vat_account_code,
+	(SELECT a.code FROM pm.account a WHERE a.id = input_vat_account_id) AS input_vat_account_code,
+	(SELECT a.code FROM pm.account a WHERE a.id = wht_payable_account_id) AS wht_payable_account_code,
+	(SELECT a.code FROM pm.account a WHERE a.id = wht_prepaid_account_id) AS wht_prepaid_account_code`
 
 func scan(row pgx.Row) (TaxType, error) {
 	var x TaxType
-	err := x.Scan(row, &x.Category, &x.RatePct, &x.BasePct, &x.Method, &x.TaxCode, &x.Inclusive)
+	err := x.Scan(row, &x.Category, &x.RatePct, &x.BasePct, &x.Method, &x.TaxCode, &x.Inclusive, &x.accountIDs[0], &x.accountIDs[1], &x.accountIDs[2],
+		&x.accountIDs[3], &x.OutputVATAccountCode, &x.InputVATAccountCode, &x.WHTPayableAccountCode, &x.WHTPrepaidAccountCode)
 	x.EffectivePct = math.Round(x.RatePct*x.BasePct/100*10000) / 10000
 	return x, err
 }
@@ -126,15 +182,19 @@ func (r repo) Get(ctx context.Context, code string, forUpdate bool) (TaxType, er
 }
 
 func (r repo) Insert(ctx context.Context, in Input, actor string) (TaxType, error) {
-	return master.One(ctx, r.db, scan, `INSERT INTO pm.tax_type (code, name, description, is_active, valid_from, valid_to, created_by, category, rate_pct, base_pct, method, tax_code, is_inclusive)
-		VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, $10, $11, $12, $13) RETURNING `+cols,
-		in.Code, in.Name, in.Description, in.Active, in.ValidFrom, in.ValidTo, actor, in.Category, in.RatePct, in.BasePct, in.Method, in.TaxCode, in.Inclusive)
+	return master.One(ctx, r.db, scan, `INSERT INTO pm.tax_type (code, name, description, is_active, valid_from, valid_to, created_by, category, rate_pct, base_pct, method, tax_code, is_inclusive,
+		output_vat_account_id, input_vat_account_id, wht_payable_account_id, wht_prepaid_account_id)
+		VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING `+cols,
+		in.Code, in.Name, in.Description, in.Active, in.ValidFrom, in.ValidTo, actor, in.Category, in.RatePct, in.BasePct, in.Method, in.TaxCode, in.Inclusive,
+		in.AccountID[0], in.AccountID[1], in.AccountID[2], in.AccountID[3])
 }
 
 func (r repo) Update(ctx context.Context, id string, in Input, actor string) (TaxType, error) {
 	return master.One(ctx, r.db, scan, `UPDATE pm.tax_type SET name = $2, description = $3, is_active = $4, valid_from = $5::date, valid_to = $6::date,
-		category = $7, rate_pct = $8, base_pct = $9, method = $10, tax_code = $11, is_inclusive = $13, updated_at = now(), updated_by = $12, version = version + 1
-		WHERE id = $1 AND NOT is_deleted RETURNING `+cols, id, in.Name, in.Description, in.Active, in.ValidFrom, in.ValidTo, in.Category, in.RatePct, in.BasePct, in.Method, in.TaxCode, actor, in.Inclusive)
+		category = $7, rate_pct = $8, base_pct = $9, method = $10, tax_code = $11, is_inclusive = $13, output_vat_account_id = $14,
+		input_vat_account_id = $15, wht_payable_account_id = $16, wht_prepaid_account_id = $17, updated_at = now(), updated_by = $12, version = version + 1
+		WHERE id = $1 AND NOT is_deleted RETURNING `+cols, id, in.Name, in.Description, in.Active, in.ValidFrom, in.ValidTo, in.Category, in.RatePct, in.BasePct, in.Method, in.TaxCode, actor, in.Inclusive,
+		in.AccountID[0], in.AccountID[1], in.AccountID[2], in.AccountID[3])
 }
 
 func (r repo) SoftDelete(ctx context.Context, id, actor string) error {

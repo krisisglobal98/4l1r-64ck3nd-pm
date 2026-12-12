@@ -58,6 +58,10 @@ var Prefixes = []struct {
 	{"directory_exception", "Pengecualian Direktori", "MPD", 3}, {"unit_alias", "Alias Unit", "MAU", 3},
 	{"work_location", "Lokasi Kerja", "MLP", 3}, {"change_reason", "Alasan Perubahan", "MAL", 3},
 	{"employee_document_type", "Jenis Dokumen Karyawan", "MDK", 3},
+	// Accounting foundation (Template COA and its accounts are global; their counters live in the platform tenant).
+	{"coa_template", "Template COA", "MTC", 3}, {"coa_template_account", "Akun Template COA", "MTA", 5},
+	{"legal_entity", "Badan Hukum", "MBH", 3}, {"tax_registration", "Tempat Kegiatan Usaha", "MKU", 3},
+	{"dimension", "Dimensi", "MDM", 3}, {"dimension_value", "Nilai Dimensi", "MND", 5}, {"account_determination", "Penentuan Akun", "MPK", 4},
 	{"employee_service_type", "Jenis Layanan Karyawan", "MLY", 3}, {"employee_service_team", "Tim Layanan Karyawan", "MTY", 3},
 }
 
@@ -104,6 +108,9 @@ func (p *Provisioner) Ensure(ctx context.Context, tid string) error {
 			return err
 		}
 		if err := seedVisitor(ctx, p.DB); err != nil {
+			return err
+		}
+		if err := seedAccounting(ctx, p.DB); err != nil {
 			return err
 		}
 		if err := seedPhone(ctx, p.DB); err != nil {

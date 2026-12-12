@@ -88,7 +88,14 @@ func reset() {
 		`DELETE FROM pm.position`,
 		`UPDATE pm.unit_type SET head_jabatan_id = NULL`,
 		`DELETE FROM pm.jabatan`, `DELETE FROM pm.grade`,
+		// Accounting foundation: rules, registrations, legal entities, own dimensions (the core ones of tenant A stay as seeded),
+		// the accounts' links to tax types, then (after the accounts) the global templates.
+		`DELETE FROM pm.account_determination`, `DELETE FROM pm.account_dimension`, `DELETE FROM pm.tax_registration`, `DELETE FROM pm.dimension_entity`,
+		`DELETE FROM pm.legal_entity`, `UPDATE pm.dimension_value SET parent_value_id = NULL`, `DELETE FROM pm.dimension_value`,
+		`UPDATE pm.dimension SET parent_dimension_id = NULL`, `DELETE FROM pm.dimension WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
+		`UPDATE pm.tax_type SET output_vat_account_id = NULL, input_vat_account_id = NULL, wht_payable_account_id = NULL, wht_prepaid_account_id = NULL`,
 		`DELETE FROM pm.exchange_rate`, `DELETE FROM pm.charge_code_rate`, `DELETE FROM pm.charge_code`, `DELETE FROM pm.company_bank_account`, `DELETE FROM pm.company_profile`, `DELETE FROM pm.system_parameter`, `DELETE FROM pm.form_setting`, `DELETE FROM pm.approval_setting`, `UPDATE pm.account SET parent_id = NULL`, `DELETE FROM pm.account`,
+		`DELETE FROM pm.coa_template_account`, `DELETE FROM pm.coa_template`,
 		`DELETE FROM pm.business_partner_address`, `DELETE FROM pm.business_partner_contact`, `DELETE FROM pm.business_partner_bank_account`,
 		`DELETE FROM pm.business_partner`, `DELETE FROM pm.sales_person`,
 		// Phone Extension: everything a test made goes; the default system each company got is put back as seeded.
