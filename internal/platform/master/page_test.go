@@ -7,7 +7,7 @@ import (
 
 func pageRecords() []map[string]any {
 	return []map[string]any{
-		{"code": "MMB10", "name": "PT Kuralon", "roles": []any{"shipper"}, "countryCode": "MNG001", "rate": 16012.5, "active": true, "date": "2026-01-02"},
+		{"code": "MMB10", "name": "PT Kuralon", "roles": []any{"shipper"}, "addresses": []any{map[string]any{"address": "Bandung", "primary": false}, map[string]any{"address": "Jakarta Barat", "primary": true}}, "countryCode": "MNG001", "rate": 16012.5, "active": true, "date": "2026-01-02"},
 		{"code": "MMB2", "name": "Dufil Prima", "roles": []any{"consignee", "shipper"}, "countryCode": "MNG068", "rate": 15000.0, "active": false, "date": "2026-02-01"},
 		{"code": "MMB1", "name": "ABC President", "roles": []any{}, "countryCode": nil, "rate": 17000.0, "active": true, "date": "2026-03-01"},
 	}
@@ -43,6 +43,13 @@ func TestPaged(t *testing.T) {
 		{"page=1&size=25&sort=countryCode&sl=" + url.QueryEscape(`{"labels":{"MNG001":"Indonesia","MNG068":"Irak"}}`), []string{"MMB1", "MMB10", "MMB2"}, 3},           // by label; "–" (empty) before letters, as the browser
 		{"page=1&size=25&sort=roles&dir=desc&sl=" + url.QueryEscape(`{"labels":{"shipper":"Shipper","consignee":"Consignee"}}`), []string{"MMB10", "MMB2", "MMB1"}, 3}, // "Shipper" > "Consignee, Shipper" > "–"
 		{"page=1&size=0", []string{"MMB1", "MMB2", "MMB10"}, 3},
+		// A lookup: every word somewhere (q0, q1), roles any of, the primary address, Data lama last, replaced out.
+		{"page=1&size=10&q0=pt&q1=jakarta&qf=code,name,main:addresses.address", []string{"MMB10"}, 1},
+		{"page=1&size=10&q0=bandung&qf=code,name,main:addresses.address", []string{}, 0}, // not the primary address
+		{"page=1&size=10&q0=dufil&q1=consig&qf=code,name&qv1.roles=consignee", []string{"MMB2"}, 1},
+		{"page=1&size=10&f.roles=consignee,shipper&fk.roles=anyof", []string{"MMB2", "MMB10"}, 2},
+		{"page=1&size=10&last=MMB1", []string{"MMB2", "MMB10", "MMB1"}, 3},
+		{"page=1&size=10&not=MMB2", []string{"MMB1", "MMB10"}, 2},
 	}
 	for _, c := range cases {
 		q, _ := url.ParseQuery(c.q)

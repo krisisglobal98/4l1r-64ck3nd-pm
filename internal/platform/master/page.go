@@ -24,6 +24,10 @@ import (
 //     (CLDR collation, Indonesian, numbers by value); numbers by size. Default: the code, compared the same way.
 //   - facets=a,b: for each field, how many records hold each value (over every record, as the filter lists show).
 //   - size=0: every matching record (an export); fields=a,b: only those keys.
+//   - A lookup window's search: q0, q1, … one word each, every word in one of the qf fields or (qv0.<field>, …) among
+//     that word's matching values; a qf field main:<list>.<key> is the key of the list's primary row (else its first);
+//     fk.<field>=anyof with f.<field>=a,b: the field holds one of them; last=a,b: those codes after the others (Data
+//     lama); not=a,b: those codes left out (replaced Data lama).
 type pageAnswer struct {
 	Items  []map[string]any          `json:"items"`
 	Total  int                       `json:"total"`
@@ -114,6 +118,32 @@ func set(xs []string) map[string]bool {
 	return m
 }
 
+// field is a record's text for a search field: a plain field, or main:<list>.<key> (the primary row's key, else the
+// first row's).
+func field(r map[string]any, f string) string {
+	if !strings.HasPrefix(f, "main:") {
+		return text(r[f])
+	}
+	list, key, _ := strings.Cut(strings.TrimPrefix(f, "main:"), ".")
+	rows, _ := r[list].([]any)
+	var pick map[string]any
+	for _, x := range rows {
+		if m, ok := x.(map[string]any); ok {
+			if pick == nil {
+				pick = m
+			}
+			if truthy(m["primary"]) {
+				pick = m
+				break
+			}
+		}
+	}
+	if pick == nil {
+		return ""
+	}
+	return text(pick[key])
+}
+
 // pass: does the record pass every filter (the list page's passes)?
 func pass(r map[string]any, q url.Values) bool {
 	for k := range q {
@@ -131,6 +161,18 @@ func pass(r map[string]any, q url.Values) bool {
 		}
 		x := r[field]
 		switch kind {
+		case "anyof":
+			want := set(strings.Split(vals[0], ","))
+			found := false
+			for _, v := range values(x) {
+				if want[v] {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return false
+			}
 		case "text":
 			if !strings.Contains(strings.ToLower(text(x)), strings.ToLower(strings.TrimSpace(vals[0]))) {
 				return false
@@ -232,9 +274,54 @@ func paged(all []map[string]any, q url.Values) pageAnswer {
 	if q.Has("in") {
 		in = set(list(q, "in"))
 	}
+	not, last := set(list(q, "not")), set(list(q, "last"))
+	// A lookup's words (q0, q1, …): each must be found.
+	type word struct {
+		w  string
+		qv map[string]map[string]bool
+	}
+	var words []word
+	for i := 0; q.Has("q" + strconv.Itoa(i)); i++ {
+		w := word{w: strings.ToLower(q.Get("q" + strconv.Itoa(i))), qv: map[string]map[string]bool{}}
+		pre := "qv" + strconv.Itoa(i) + "."
+		for k := range q {
+			if strings.HasPrefix(k, pre) {
+				w.qv[k[len(pre):]] = set(list(q, k))
+			}
+		}
+		words = append(words, w)
+	}
 	out := make([]map[string]any, 0, len(all))
 	for _, r := range all {
-		if in != nil && !in[text(r[key])] {
+		if (in != nil && !in[text(r[key])]) || not[text(r[key])] {
+			continue
+		}
+		found := true
+		for _, w := range words {
+			hit := false
+			for _, f := range qf {
+				if strings.Contains(strings.ToLower(field(r, f)), w.w) {
+					hit = true
+					break
+				}
+			}
+			for f, ok := range w.qv {
+				if hit {
+					break
+				}
+				for _, v := range values(r[f]) {
+					if ok[v] {
+						hit = true
+						break
+					}
+				}
+			}
+			if !hit {
+				found = false
+				break
+			}
+		}
+		if !found {
 			continue
 		}
 		if !pass(r, q) {
@@ -243,7 +330,7 @@ func paged(all []map[string]any, q url.Values) pageAnswer {
 		if term != "" {
 			hit := false
 			for _, f := range qf {
-				if strings.Contains(strings.ToLower(text(r[f])), term) {
+				if strings.Contains(strings.ToLower(field(r, f)), term) {
 					hit = true
 					break
 				}
@@ -322,6 +409,10 @@ func paged(all []map[string]any, q url.Values) pageAnswer {
 		return coll.CompareString(display(x), display(y))
 	}
 	sort.SliceStable(out, func(i, j int) bool {
+		// Data lama after the others, whatever the order.
+		if li, lj := last[text(out[i][key])], last[text(out[j][key])]; li != lj {
+			return lj
+		}
 		c := cmp(out[i], out[j])
 		if desc {
 			return c > 0
