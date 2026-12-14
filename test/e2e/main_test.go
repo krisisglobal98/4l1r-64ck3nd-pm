@@ -94,7 +94,7 @@ func reset() {
 		`DELETE FROM pm.legal_entity`, `UPDATE pm.dimension_value SET parent_value_id = NULL`, `DELETE FROM pm.dimension_value`,
 		`UPDATE pm.dimension SET parent_dimension_id = NULL`, `DELETE FROM pm.dimension WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
 		`UPDATE pm.tax_type SET output_vat_account_id = NULL, input_vat_account_id = NULL, wht_payable_account_id = NULL, wht_prepaid_account_id = NULL`,
-		`DELETE FROM pm.exchange_rate`, `DELETE FROM pm.charge_code_rate`, `DELETE FROM pm.charge_code`, `DELETE FROM pm.company_bank_account`, `DELETE FROM pm.company_profile`, `DELETE FROM pm.system_parameter`, `DELETE FROM pm.form_setting`, `DELETE FROM pm.approval_setting`, `UPDATE pm.account SET parent_id = NULL`, `DELETE FROM pm.account`,
+		`DELETE FROM pm.exchange_rate`, `DELETE FROM pm.charge_code_rate`, `DELETE FROM pm.charge_code`, `DELETE FROM pm.company_bank_account`, `UPDATE pm.bank_statement_profile SET bank_id = NULL`, `DELETE FROM pm.bank_statement_profile WHERE created_by <> '` + systemID + `'`, `DELETE FROM pm.company_profile`, `DELETE FROM pm.system_parameter`, `DELETE FROM pm.form_setting`, `DELETE FROM pm.approval_setting`, `UPDATE pm.account SET parent_id = NULL`, `DELETE FROM pm.account`,
 		`DELETE FROM pm.coa_template_account`, `DELETE FROM pm.coa_template`,
 		`DELETE FROM pm.business_partner_address`, `DELETE FROM pm.business_partner_contact`, `DELETE FROM pm.business_partner_bank_account`,
 		`DELETE FROM pm.business_partner`, `DELETE FROM pm.sales_person`,

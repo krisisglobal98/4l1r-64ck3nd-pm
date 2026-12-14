@@ -138,6 +138,10 @@ var usage = map[string][]user{
 		{"karyawan", `SELECT count(*) FROM pm.employee WHERE bank_id = $1 AND NOT is_deleted`},
 		{"rekening mitra bisnis", `SELECT count(DISTINCT x.id) FROM pm.business_partner x JOIN pm.business_partner_bank_account a ON a.business_partner_id = x.id WHERE a.bank_id = $1 AND NOT x.is_deleted`},
 		{"rekening perusahaan", `SELECT count(*) FROM pm.company_bank_account WHERE bank_id = $1 AND NOT is_deleted`},
+		{"profil mutasi bank", `SELECT count(*) FROM pm.bank_statement_profile WHERE bank_id = $1 AND NOT is_deleted`},
+	},
+	"bank_statement_profile": {
+		{"rekening perusahaan", `SELECT count(*) FROM pm.company_bank_account WHERE statement_profile_id = $1 AND NOT is_deleted`},
 	},
 	"currency": {
 		{"negara", `SELECT count(*) FROM pm.country WHERE currency_id = $1 AND NOT is_deleted`},

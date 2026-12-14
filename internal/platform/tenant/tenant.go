@@ -62,6 +62,7 @@ var Prefixes = []struct {
 	{"coa_template", "Template COA", "MTC", 3}, {"coa_template_account", "Akun Template COA", "MTA", 5},
 	{"legal_entity", "Badan Hukum", "MBH", 3}, {"tax_registration", "Tempat Kegiatan Usaha", "MKU", 3},
 	{"dimension", "Dimensi", "MDM", 3}, {"dimension_value", "Nilai Dimensi", "MND", 5}, {"account_determination", "Penentuan Akun", "MPK", 4},
+	{"bank_statement_profile", "Profil Mutasi Bank", "MPB", 3},
 	{"employee_service_type", "Jenis Layanan Karyawan", "MLY", 3}, {"employee_service_team", "Tim Layanan Karyawan", "MTY", 3},
 }
 

@@ -18,6 +18,7 @@ import (
 	"alir.local/pm-service/internal/archiveclass"
 	"alir.local/pm-service/internal/archivesource"
 	"alir.local/pm-service/internal/bank"
+	"alir.local/pm-service/internal/bankstatementprofile"
 	"alir.local/pm-service/internal/building"
 	"alir.local/pm-service/internal/calendargroup"
 	"alir.local/pm-service/internal/calendarsource"
@@ -168,6 +169,7 @@ func run() error {
 	master.Routes(mux, "/pm/masters/dimensions", dimension.New(db))
 	master.Routes(mux, "/pm/masters/dimension-values", dimension.NewValues(db))
 	master.Routes(mux, "/pm/masters/account-determinations", acctdetermination.New(db))
+	master.Routes(mux, "/pm/masters/bank-statement-profiles", bankstatementprofile.New(db))
 	// Keuangan & Pajak, Geografi & Lokasi (reference masters every module shares)
 	master.Routes(mux, "/pm/masters/currencies", currency.New(db))
 	master.Routes(mux, "/pm/masters/countries", country.New(db))

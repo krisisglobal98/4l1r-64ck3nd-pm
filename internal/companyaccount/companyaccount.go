@@ -23,6 +23,11 @@ import (
 
 var Purposes = []string{"operational", "receipt", "payment", "payroll", "tax"}
 
+// Kinds: a bank account, or a cash box (kas kecil: no bank and no account number, an imprest ceiling).
+var Kinds = []string{"bank", "cash"}
+
+var KindLabels = map[string]string{"bank": "Bank", "cash": "Kas"}
+
 type Account struct {
 	record.Base
 	BankID         string  `json:"bankId"`
@@ -43,6 +48,12 @@ type Account struct {
 	GLAccountID   *string `json:"glAccountId"`
 	GLAccountCode *string `json:"glAccountCode"`
 	GLAccountNo   *string `json:"glAccountNo"`
+	Kind          string  `json:"kind"`
+	// CashCeiling is a cash box's imprest ceiling (Accounting warns above it).
+	CashCeiling *float64 `json:"cashCeiling"`
+	// StatementProfile reads the account's statement file (Profil Mutasi Bank).
+	StatementProfileID   *string `json:"statementProfileId"`
+	StatementProfileCode *string `json:"statementProfileCode"`
 }
 
 type Input struct {
@@ -53,6 +64,9 @@ type Input struct {
 	BankID, CurrencyID                                          string
 	UnitID                                                      *string
 	GLAccountCode, GLAccountID                                  *string
+	Kind                                                        string
+	CashCeiling                                                 *float64
+	StatementProfileCode, StatementProfileID                    *string
 }
 
 var number = regexp.MustCompile(`^[A-Z0-9-]{4,34}$`)
@@ -60,10 +74,21 @@ var number = regexp.MustCompile(`^[A-Z0-9-]{4,34}$`)
 func Parse(v record.Values) (Input, record.Problems) {
 	var p record.Problems
 	in := Input{Input: record.ParseInput(v, &p)}
-	in.BankCode = record.RequiredText(v, "bankCode", "Bank", record.MaxCode, &p)
-	if n := record.RequiredText(v, "accountNumber", "Nomor rekening", 40, &p); n != "" {
+	in.Kind = record.ChoiceOr(v, "kind", "Jenis", Kinds, "bank", &p)
+	if in.Kind == "cash" { // a cash box: no bank, no account number
+		if b := record.OptionalText(v, "bankCode", "Bank", record.MaxCode, &p); b != nil {
+			in.BankCode = *b
+		}
+		if n := record.OptionalText(v, "accountNumber", "Nomor rekening", 40, &p); n != nil {
+			in.AccountNumber = strings.ToUpper(strings.ReplaceAll(*n, " ", ""))
+		}
+	} else {
+		in.BankCode = record.RequiredText(v, "bankCode", "Bank", record.MaxCode, &p)
+		in.AccountNumber = record.RequiredText(v, "accountNumber", "Nomor rekening", 40, &p)
+	}
+	if n := in.AccountNumber; n != "" {
 		in.AccountNumber = strings.ToUpper(strings.ReplaceAll(n, " ", ""))
-		if !number.MatchString(in.AccountNumber) {
+		if !number.MatchString(in.AccountNumber) && !p.Has("accountNumber") {
 			p.Add("accountNumber", "Nomor rekening berisi 4–34 angka/huruf (IBAN), boleh dengan -.")
 		}
 	}
@@ -79,6 +104,17 @@ func Parse(v record.Values) (Input, record.Problems) {
 	in.InvoiceDefault = record.Bool(v, "invoiceDefault", "Rekening utama di invoice", false, &p)
 	in.AccountCode = record.OptionalText(v, "accountCode", "Kode akun", 30, &p)
 	in.GLAccountCode = record.OptionalText(v, "glAccountCode", "Akun buku besar", record.MaxCode, &p)
+	in.CashCeiling = record.Decimal(v, "cashCeiling", "Plafon kas", 0.01, 1e15, 2, false, &p)
+	if in.CashCeiling != nil && in.Kind != "cash" {
+		p.Add("cashCeiling", "Plafon hanya untuk jenis Kas (kas kecil).")
+	}
+	in.StatementProfileCode = record.OptionalText(v, "statementProfileCode", "Profil mutasi bank", record.MaxCode, &p)
+	if in.StatementProfileCode != nil && in.Kind == "cash" {
+		p.Add("statementProfileCode", "Kas tidak punya mutasi bank.")
+	}
+	if in.Kind == "cash" && in.InvoiceDefault {
+		p.Add("invoiceDefault", "Kas tidak dicetak di invoice.")
+	}
 	if in.InvoiceDefault && (in.Purpose == "payroll" || in.Purpose == "tax") {
 		p.Add("invoiceDefault", "Rekening gaji atau pajak tidak dicetak di invoice.")
 	}
@@ -101,6 +137,7 @@ func values(x Account) record.Values {
 	v["bankCode"], v["accountNumber"], v["accountName"], v["currencyCode"], v["purpose"], v["invoiceDefault"] = x.BankCode, x.AccountNumber, x.AccountName, x.CurrencyCode, x.Purpose, x.InvoiceDefault
 	v["branch"], v["unitCode"], v["accountCode"] = record.Opt(x.Branch), record.Opt(x.UnitCode), record.Opt(x.AccountCode)
 	v["printNumber"], v["glAccountCode"] = record.Opt(x.PrintNumber), record.Opt(x.GLAccountCode)
+	v["kind"], v["cashCeiling"], v["statementProfileCode"] = x.Kind, record.Opt(x.CashCeiling), record.Opt(x.StatementProfileCode)
 	return v
 }
 
@@ -131,6 +168,9 @@ func check(ctx context.Context, db *database.DB, in *Input, stored *Account, p r
 	if stored != nil {
 		self, keptBank, keptCur, keptUnit = stored.ID, &stored.BankID, &stored.CurrencyID, stored.UnitID
 	}
+	if in.Kind == "cash" && in.BankCode == "" {
+		keptBank = nil
+	}
 	bank, err := refs.Pick(ctx, db, "bank", "bankCode", "Bank", nonEmpty(in.BankCode), keptBank, &p)
 	if err != nil {
 		return p, err
@@ -156,6 +196,27 @@ func check(ctx context.Context, db *database.DB, in *Input, stored *Account, p r
 	}
 	if gl != nil {
 		in.GLAccountID = &gl.ID
+		// One Kas & Bank account per bank account or cash box (decision P2): its balance is the account's balance and
+		// the bank reconciliation compares the two.
+		var other string
+		switch err := db.Q(ctx).QueryRow(ctx, `SELECT code FROM pm.company_bank_account WHERE gl_account_id = $1 AND NOT is_deleted AND id::text <> $2`,
+			gl.ID, self).Scan(&other); {
+		case err == nil:
+			p.Add("glAccountCode", fmt.Sprintf("Akun buku besar ini sudah dipakai rekening %s; setiap rekening punya akunnya sendiri.", other))
+		case !errors.Is(err, pgx.ErrNoRows):
+			return p, err
+		}
+	}
+	var keptProfile *string
+	if stored != nil {
+		keptProfile = stored.StatementProfileID
+	}
+	prof, err := refs.Pick(ctx, db, "bank_statement_profile", "statementProfileCode", "Profil mutasi bank", in.StatementProfileCode, keptProfile, &p)
+	if err != nil {
+		return p, err
+	}
+	if prof != nil {
+		in.StatementProfileID = &prof.ID
 	}
 	if bank != nil {
 		in.BankID = bank.ID
@@ -188,15 +249,17 @@ func check(ctx context.Context, db *database.DB, in *Input, stored *Account, p r
 
 type repo struct{ db *database.DB }
 
-var sel = `SELECT ` + record.ColumnsAs("x") + `, x.bank_id, b.code, x.account_number, x.account_name, x.currency_id, c.code, x.branch,
-	x.org_unit_id, u.code, x.purpose, x.is_invoice_default, x.account_code, x.print_number, x.gl_account_id, ga.code, ga.account_no
-	FROM pm.company_bank_account x JOIN pm.bank b ON b.id = x.bank_id JOIN pm.currency c ON c.id = x.currency_id LEFT JOIN pm.org_unit u ON u.id = x.org_unit_id
-	LEFT JOIN pm.account ga ON ga.id = x.gl_account_id`
+var sel = `SELECT ` + record.ColumnsAs("x") + `, coalesce(x.bank_id::text, ''), coalesce(b.code, ''), coalesce(x.account_number, ''), x.account_name, x.currency_id, c.code, x.branch,
+	x.org_unit_id, u.code, x.purpose, x.is_invoice_default, x.account_code, x.print_number, x.gl_account_id, ga.code, ga.account_no,
+	x.kind, x.cash_ceiling::float8, x.statement_profile_id, sp.code
+	FROM pm.company_bank_account x LEFT JOIN pm.bank b ON b.id = x.bank_id JOIN pm.currency c ON c.id = x.currency_id LEFT JOIN pm.org_unit u ON u.id = x.org_unit_id
+	LEFT JOIN pm.account ga ON ga.id = x.gl_account_id LEFT JOIN pm.bank_statement_profile sp ON sp.id = x.statement_profile_id`
 
 func scan(row pgx.Row) (Account, error) {
 	var x Account
 	return x, x.Scan(row, &x.BankID, &x.BankCode, &x.AccountNumber, &x.AccountName, &x.CurrencyID, &x.CurrencyCode, &x.Branch,
-		&x.UnitID, &x.UnitCode, &x.Purpose, &x.InvoiceDefault, &x.AccountCode, &x.PrintNumber, &x.GLAccountID, &x.GLAccountCode, &x.GLAccountNo)
+		&x.UnitID, &x.UnitCode, &x.Purpose, &x.InvoiceDefault, &x.AccountCode, &x.PrintNumber, &x.GLAccountID, &x.GLAccountCode, &x.GLAccountNo,
+		&x.Kind, &x.CashCeiling, &x.StatementProfileID, &x.StatementProfileCode)
 }
 
 func (r repo) List(ctx context.Context) ([]Account, error) {
@@ -218,10 +281,12 @@ func (r repo) byID(ctx context.Context, id string) (Account, error) {
 func (r repo) Insert(ctx context.Context, in Input, actor string) (Account, error) {
 	var id string
 	if err := r.db.Q(ctx).QueryRow(ctx, `INSERT INTO pm.company_bank_account (code, name, description, is_active, valid_from, valid_to, created_by,
-		bank_id, account_number, account_name, currency_id, branch, org_unit_id, purpose, is_invoice_default, account_code, print_number, gl_account_id)
-		VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING id`,
+		bank_id, account_number, account_name, currency_id, branch, org_unit_id, purpose, is_invoice_default, account_code, print_number, gl_account_id,
+		kind, cash_ceiling, statement_profile_id)
+		VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8::uuid, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21) RETURNING id`,
 		in.Code, in.Name, in.Description, in.Active, in.ValidFrom, in.ValidTo, actor,
-		in.BankID, in.AccountNumber, in.AccountName, in.CurrencyID, in.Branch, in.UnitID, in.Purpose, in.InvoiceDefault, in.AccountCode, in.PrintNumber, in.GLAccountID).Scan(&id); err != nil {
+		nonEmpty(in.BankID), nonEmpty(in.AccountNumber), in.AccountName, in.CurrencyID, in.Branch, in.UnitID, in.Purpose, in.InvoiceDefault, in.AccountCode, in.PrintNumber, in.GLAccountID,
+		in.Kind, in.CashCeiling, in.StatementProfileID).Scan(&id); err != nil {
 		return Account{}, err
 	}
 	return r.byID(ctx, id)
@@ -229,10 +294,12 @@ func (r repo) Insert(ctx context.Context, in Input, actor string) (Account, erro
 
 func (r repo) Update(ctx context.Context, id string, in Input, actor string) (Account, error) {
 	if err := master.Exec(ctx, r.db, `UPDATE pm.company_bank_account SET name = $2, description = $3, is_active = $4, valid_from = $5::date, valid_to = $6::date,
-		bank_id = $7, account_number = $8, account_name = $9, currency_id = $10, branch = $11, org_unit_id = $12, purpose = $13,
-		is_invoice_default = $14, account_code = $15, print_number = $17, gl_account_id = $18, updated_at = now(), updated_by = $16, version = version + 1 WHERE id = $1 AND NOT is_deleted`,
+		bank_id = $7::uuid, account_number = $8, account_name = $9, currency_id = $10, branch = $11, org_unit_id = $12, purpose = $13,
+		is_invoice_default = $14, account_code = $15, print_number = $17, gl_account_id = $18, kind = $19, cash_ceiling = $20, statement_profile_id = $21,
+		updated_at = now(), updated_by = $16, version = version + 1 WHERE id = $1 AND NOT is_deleted`,
 		id, in.Name, in.Description, in.Active, in.ValidFrom, in.ValidTo,
-		in.BankID, in.AccountNumber, in.AccountName, in.CurrencyID, in.Branch, in.UnitID, in.Purpose, in.InvoiceDefault, in.AccountCode, actor, in.PrintNumber, in.GLAccountID); err != nil {
+		nonEmpty(in.BankID), nonEmpty(in.AccountNumber), in.AccountName, in.CurrencyID, in.Branch, in.UnitID, in.Purpose, in.InvoiceDefault, in.AccountCode, actor, in.PrintNumber, in.GLAccountID,
+		in.Kind, in.CashCeiling, in.StatementProfileID); err != nil {
 		return Account{}, err
 	}
 	return r.byID(ctx, id)

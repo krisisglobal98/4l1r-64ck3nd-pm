@@ -58,7 +58,7 @@ func TestFinanceImport(t *testing.T) {
 			termBase: {"Nama Syarat *", "Jumlah Hari *"},
 			taxBase:  {"Nama Pajak *", "Kategori *", "Tarif (%) *"},
 			fxBase:   {"Mata Uang Asal *", "Kurs *", "Berlaku Mulai *"},
-			cbaBase:  {"Bank *", "No. Rekening *", "Mata Uang *"},
+			cbaBase:  {"Jenis", "Bank", "No. Rekening", "Mata Uang *", "Plafon Kas", "Profil Mutasi Bank"},
 			accBase:  {"No. Akun *", "Nama Akun *", "Tipe Akun *", "No. Akun Induk"},
 		} {
 			x := must(t, call(t, "GET", base+"/template.xlsx", nil), 200)

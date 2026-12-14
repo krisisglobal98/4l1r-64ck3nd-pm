@@ -315,6 +315,9 @@ var Numberings = []struct{ DocType, Name, Module, Pattern, Reset, Scope string }
 	{"ACCT.RV", "Jurnal Balik", "accounting", "{PT}/RV/{YY}/{SEQ:5}", "yearly", "company"},
 	{"ACCT.OB", "Jurnal Saldo Awal", "accounting", "{PT}/OB/{YYYY}/{SEQ:3}", "yearly", "company"},
 	{"ACCT.CL", "Jurnal Penutup", "accounting", "{PT}/CL/{YYYY}/{SEQ:3}", "yearly", "company"},
+	{"ACCT.CR", "Kas Masuk", "accounting", "{PT}/CR/{YY}/{SEQ:5}", "yearly", "company"},
+	{"ACCT.CP", "Kas Keluar", "accounting", "{PT}/CP/{YY}/{SEQ:5}", "yearly", "company"},
+	{"ACCT.CT", "Transfer Kas & Bank", "accounting", "{PT}/CT/{YY}/{SEQ:5}", "yearly", "company"},
 	// Employee Self Service: the letters of Layanan HR (Jenis Layanan Karyawan names the format of each).
 	{"ESS.SKK", "Surat Keterangan Kerja", "employee-self-service", "SKK/HR/{SEQ:4}/{MM}/{YYYY}", "monthly", "global"},
 	{"ESS.SKP", "Surat Keterangan Penghasilan", "employee-self-service", "SKP/HR/{SEQ:4}/{MM}/{YYYY}", "monthly", "global"},
