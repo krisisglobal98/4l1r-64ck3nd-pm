@@ -36,6 +36,7 @@ type Account struct {
 	AccountName    string  `json:"accountName"`
 	CurrencyID     string  `json:"currencyId"`
 	CurrencyCode   string  `json:"currencyCode"`
+	CurrencyISO    string  `json:"currencyIso"`
 	Branch         *string `json:"branch"`
 	UnitID         *string `json:"unitId"`
 	UnitCode       *string `json:"unitCode"`
@@ -249,7 +250,7 @@ func check(ctx context.Context, db *database.DB, in *Input, stored *Account, p r
 
 type repo struct{ db *database.DB }
 
-var sel = `SELECT ` + record.ColumnsAs("x") + `, coalesce(x.bank_id::text, ''), coalesce(b.code, ''), coalesce(x.account_number, ''), x.account_name, x.currency_id, c.code, x.branch,
+var sel = `SELECT ` + record.ColumnsAs("x") + `, coalesce(x.bank_id::text, ''), coalesce(b.code, ''), coalesce(x.account_number, ''), x.account_name, x.currency_id, c.code, c.iso_code, x.branch,
 	x.org_unit_id, u.code, x.purpose, x.is_invoice_default, x.account_code, x.print_number, x.gl_account_id, ga.code, ga.account_no,
 	x.kind, x.cash_ceiling::float8, x.statement_profile_id, sp.code
 	FROM pm.company_bank_account x LEFT JOIN pm.bank b ON b.id = x.bank_id JOIN pm.currency c ON c.id = x.currency_id LEFT JOIN pm.org_unit u ON u.id = x.org_unit_id
@@ -257,7 +258,7 @@ var sel = `SELECT ` + record.ColumnsAs("x") + `, coalesce(x.bank_id::text, ''), 
 
 func scan(row pgx.Row) (Account, error) {
 	var x Account
-	return x, x.Scan(row, &x.BankID, &x.BankCode, &x.AccountNumber, &x.AccountName, &x.CurrencyID, &x.CurrencyCode, &x.Branch,
+	return x, x.Scan(row, &x.BankID, &x.BankCode, &x.AccountNumber, &x.AccountName, &x.CurrencyID, &x.CurrencyCode, &x.CurrencyISO, &x.Branch,
 		&x.UnitID, &x.UnitCode, &x.Purpose, &x.InvoiceDefault, &x.AccountCode, &x.PrintNumber, &x.GLAccountID, &x.GLAccountCode, &x.GLAccountNo,
 		&x.Kind, &x.CashCeiling, &x.StatementProfileID, &x.StatementProfileCode)
 }

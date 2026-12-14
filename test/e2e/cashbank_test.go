@@ -52,7 +52,7 @@ func TestCashBankMasters(t *testing.T) {
 		idr := idrCode(t)
 		kas := must(t, call(t, "POST", cbaBase, map[string]any{"name": "Kas Kecil " + acctNo("K"), "kind": "cash", "accountName": "Kas Kecil Kantor",
 			"currencyCode": idr, "cashCeiling": 5000000, "glAccountCode": newAccount(t, "cash_bank", nil).str("code")}), 201)
-		if kas.str("kind") != "cash" || kas.str("bankCode") != "" || kas.str("accountNumber") != "" || kas.Obj["cashCeiling"] != 5000000.0 {
+		if kas.str("kind") != "cash" || kas.str("currencyIso") != "IDR" || kas.str("bankCode") != "" || kas.str("accountNumber") != "" || kas.Obj["cashCeiling"] != 5000000.0 {
 			t.Errorf("kas %s", kas.Raw)
 		}
 		bri := byKey(must(t, call(t, "GET", bspBase, nil), 200).List, "name", "BRI (draf)")
