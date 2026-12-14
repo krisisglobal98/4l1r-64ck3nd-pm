@@ -222,6 +222,9 @@ func TestAccountingFoundationPositive(t *testing.T) {
 		if usd.str("currencyIso") != "USD" {
 			t.Errorf("usd %s", usd.Raw)
 		}
+		// a bill line that is no cost (the vendor's PPN billed as a charge) may go to an other current asset
+		vat := newAccount(t, "other_current_asset", nil)
+		must(t, call(t, "POST", adBase, map[string]any{"name": "PPN vendor", "accountRole": "COST", "chargeGroup": "input_vat", "accountCode": vat.str("code")}), 201)
 	})
 
 	t.Run("AF09 books opened by Accounting fix the start date, currency and fiscal year", func(t *testing.T) {

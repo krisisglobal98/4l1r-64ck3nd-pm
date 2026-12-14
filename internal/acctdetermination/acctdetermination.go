@@ -38,9 +38,10 @@ var RoleLabels = map[string]string{
 	"CURRENT_EARNINGS": "Laba tahun berjalan", "OPENING_EQUITY": "Ekuitas saldo awal",
 }
 
-// RoleTypes are the account types each role may post to (the Accounting service checks the same).
+// RoleTypes are the account types each role may post to. COST may also go to an other current asset: a bill line that
+// is not a cost, e.g. the vendor's PPN billed as a charge (Kode Biaya group input_vat → PPN Masukan) or a prepaid cost.
 var RoleTypes = map[string][]string{
-	"RECEIVABLE": {"receivable"}, "PAYABLE": {"payable"}, "REVENUE": {"revenue", "other_income"}, "COST": {"cogs", "expense"},
+	"RECEIVABLE": {"receivable"}, "PAYABLE": {"payable"}, "REVENUE": {"revenue", "other_income"}, "COST": {"cogs", "expense", "other_current_asset"},
 	"EXPENSE": {"expense", "other_expense", "cogs"}, "OUTPUT_VAT": {"other_current_liability"}, "INPUT_VAT": {"other_current_asset"},
 	"WHT_PAYABLE": {"other_current_liability"}, "WHT_PREPAID": {"other_current_asset"}, "BANK": {"cash_bank"}, "BANK_FEE": {"expense", "other_expense"},
 	"CUSTOMER_DEPOSIT": {"other_current_liability", "payable"}, "VENDOR_ADVANCE": {"other_current_asset", "receivable"},
