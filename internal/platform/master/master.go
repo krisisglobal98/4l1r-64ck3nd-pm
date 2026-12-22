@@ -270,7 +270,7 @@ func notFound(err error) error {
 
 // Routes registers the master under base (e.g. /pm/masters/grades), the path ALIR's masterService calls.
 func Routes[T, I any](mux *http.ServeMux, base string, s *Service[T, I]) {
-	register(base, s.Spec.Menu, func(ctx context.Context) (int, error) {
+	register(base, s.Spec.Menu, s.Spec.Table, func(ctx context.Context) (int, error) {
 		list, err := s.Repo.List(ctx)
 		return len(list), err
 	})

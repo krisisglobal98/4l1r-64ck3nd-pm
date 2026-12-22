@@ -58,3 +58,27 @@ func TestMasterCountsAndUsage(t *testing.T) {
 		t.Errorf("print number of another account: %s", trunc(x.Raw))
 	}
 }
+
+// Every master is counted by one query over its table, as long as its records are the rows of that table: so the count
+// of each must be the length of its own list (the old way to count). A master that differs belongs in
+// master.listCounted.
+func TestMasterCountsMatchLists(t *testing.T) {
+	counts := must(t, call(t, "GET", "/pm/master-counts", nil), 200)
+	if len(counts.Obj) < 40 {
+		t.Fatalf("only %d masters counted: %s", len(counts.Obj), trunc(counts.Raw))
+	}
+	compared := 0
+	for base, n := range counts.Obj {
+		r := call(t, "GET", base, nil)
+		if r.Status != 200 || len(r.List) == 0 && r.Obj != nil {
+			continue // a master answered as a page (an object) is not compared
+		}
+		compared++
+		if got := float64(len(r.List)); got != n.(float64) {
+			t.Errorf("%s: counted %v, its list has %v", base, n, got)
+		}
+	}
+	if compared < 40 {
+		t.Fatalf("only %d masters compared", compared)
+	}
+}
