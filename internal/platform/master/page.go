@@ -1,6 +1,7 @@
 package master
 
 import (
+	"context"
 	"encoding/json"
 	"net/url"
 	"sort"
@@ -236,6 +237,20 @@ func anyFilled(xs []string) bool {
 		}
 	}
 	return false
+}
+
+// CodeLister is a Repo that can read only the records of some codes (a business partner's lists are costly to read).
+type CodeLister[T any] interface {
+	ListByCodes(ctx context.Context, codes []string) ([]T, error)
+}
+
+// namedCodes: the codes of ?in=a,b when the page can be worked out from those records alone: a page whose records
+// are named by code, with no facets (they count every record) and no ?key= other than the code.
+func namedCodes(q url.Values) ([]string, bool) {
+	if !q.Has("page") || !q.Has("in") || len(list(q, "facets")) > 0 || (q.Get("key") != "" && q.Get("key") != "code") {
+		return nil, false
+	}
+	return list(q, "in"), true
 }
 
 // paged answers one page of the records by the query (see pageAnswer).

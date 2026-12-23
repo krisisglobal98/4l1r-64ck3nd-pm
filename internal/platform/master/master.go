@@ -283,6 +283,23 @@ func Routes[T, I any](mux *http.ServeMux, base string, s *Service[T, I]) {
 		return httpx.JSON(w, http.StatusOK, map[string][]string{"usedBy": used})
 	}))
 	mux.Handle("GET "+base, httpx.Handler(func(w http.ResponseWriter, r *http.Request) error {
+		// ?page=…&in=a,b (no facets): a page that names its records reads those, not the whole master.
+		if cl, ok := s.Repo.(CodeLister[T]); ok {
+			if codes, ok := namedCodes(r.URL.Query()); ok {
+				if _, err := access.Require(r.Context(), s.Spec.Menu, "read"); err != nil {
+					return err
+				}
+				list, err := cl.ListByCodes(r.Context(), codes)
+				if err != nil {
+					return err
+				}
+				all, err := records(list)
+				if err != nil {
+					return err
+				}
+				return httpx.JSON(w, http.StatusOK, paged(all, r.URL.Query()))
+			}
+		}
 		list, err := s.List(r.Context())
 		if err != nil {
 			return err

@@ -39,6 +39,15 @@ func (r repo) List(ctx context.Context) ([]Partner, error) {
 	return list, r.lists(ctx, list)
 }
 
+// ListByCodes reads only the partners of these codes (a page that names its partners, not every one of them).
+func (r repo) ListByCodes(ctx context.Context, codes []string) ([]Partner, error) {
+	list, err := master.Rows(ctx, r.db, scan, sel+` WHERE NOT x.is_deleted AND x.code = ANY($1::text[]) ORDER BY x.code`, codes)
+	if err != nil {
+		return nil, err
+	}
+	return list, r.lists(ctx, list)
+}
+
 func (r repo) Get(ctx context.Context, code string, forUpdate bool) (Partner, error) {
 	q := sel + ` WHERE lower(x.code) = lower($1) AND NOT x.is_deleted`
 	if forUpdate {
