@@ -21,6 +21,9 @@ organisation, `GET /pm/org/me` (units of the positions held or acting and every 
 the token's organisation scope `ou` and below, groups) with the tree for filters, `GET /pm/org/units`; Sumber Kalender
 (`/pm/masters/calendar-sources`, global, platform admin: the modules whose `GET <feedUrl>?from=&to=` the calendar reads
 with the viewer's token — key, feed URL, menu right needed, colour, icon), read by everyone at `GET /pm/calendar-sources`.
+For e-Knowledge (documents and FAQ in `../ALIR_KNOWLEDGE_SERVICE`): Kategori Pengetahuan (`/pm/masters/knowledge-categories`,
+global, platform admin, MKG###: related module — a Beranda application id, empty = general — and order), read by everyone
+at `GET /pm/knowledge-categories` (migration 000053 seeds FAQ, Panduan Pengguna, SOP, Kebijakan Perusahaan, Materi Pelatihan).
 For e-Arsip (records in their own service later): Jadwal Retensi (`/pm/masters/retention-schedules`: years active and
 inactive, final action destroy|permanent|review, counted from the document date, its year end or an event the source
 module reports, legal basis), Tingkat Kerahasiaan (`/pm/masters/security-levels`: rank, download, print, watermark;

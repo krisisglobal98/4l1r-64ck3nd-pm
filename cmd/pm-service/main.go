@@ -48,6 +48,7 @@ import (
 	"alir.local/pm-service/internal/holiday"
 	"alir.local/pm-service/internal/incoterm"
 	"alir.local/pm-service/internal/jabatan"
+	"alir.local/pm-service/internal/knowledgecategory"
 	"alir.local/pm-service/internal/legalentity"
 	"alir.local/pm-service/internal/location"
 	"alir.local/pm-service/internal/meetingroom"
@@ -205,6 +206,9 @@ func run() error {
 	// Sumber Kalender (global): the modules whose feeds the calendar shows (Meeting Room, later Cuti, Proyek, Sales).
 	master.Routes(mux, "/pm/masters/calendar-sources", calendarsource.New(db))
 	calendarsource.ReadRoutes(mux, db)
+	// e-Knowledge: Kategori Pengetahuan (global; read by every signed-in user too); documents and FAQ live in ALIR_KNOWLEDGE_SERVICE.
+	master.Routes(mux, "/pm/masters/knowledge-categories", knowledgecategory.New(db))
+	knowledgecategory.ReadRoutes(mux, db)
 	// Buku Tamu: Jenis Tamu, Tujuan Kunjungan, Pos Penerimaan, Penerima Tamu Unit (read by every signed-in user too);
 	// visits live in ALIR_MVISIT_SERVICE.
 	master.Routes(mux, "/pm/masters/visitor-types", visitortype.New(db))
