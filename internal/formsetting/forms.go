@@ -142,6 +142,20 @@ var Forms = []Form{
 		{Key: "host", Label: "PIC atau unit tujuan", Group: "Kunjungan", Locked: true, Mode: Required},
 		{Key: "note", Label: "Catatan", Group: "Kunjungan", Mode: Show},
 	}},
+	// Ticket Support: the reporter's form. Category, title and description always show; what a category adds (its
+	// extra fields) is read from Kategori Tiket, not set here.
+	{Key: "ticket.create", Name: "Buat Tiket", Module: "Ticket Support", Desc: "Isian pelapor saat membuat tiket bantuan.", Fields: []Field{
+		{Key: "categoryCode", Label: "Kategori", Group: "Tiket", Locked: true, Mode: Required},
+		{Key: "subject", Label: "Judul", Group: "Tiket", Locked: true, Mode: Required},
+		{Key: "description", Label: "Uraian", Group: "Tiket", Locked: true, Mode: Required},
+		{Key: "impact", Label: "Dampak", Group: "Tiket", Mode: Show},
+		{Key: "urgency", Label: "Urgensi", Group: "Tiket", Mode: Show},
+		{Key: "attachments", Label: "Lampiran", Group: "Tiket", Mode: Show},
+		{Key: "workLocationCode", Label: "Lokasi kerja", Group: "Lokasi & kontak", Mode: Show},
+		{Key: "place", Label: "Ruangan / tempat", Group: "Lokasi & kontak", Mode: Show},
+		{Key: "assetTag", Label: "Perangkat / nomor aset", Group: "Lokasi & kontak", Mode: Show},
+		{Key: "contactPhone", Label: "Nomor yang bisa dihubungi", Group: "Lokasi & kontak", Mode: Show},
+	}},
 	// Phone Extension: what the contact card and the search results show of a person. Name and extension always show;
 	// the rest a company may hide (personal data is shown only as far as calling needs it).
 	{Key: "phone.card", Name: "Kartu Kontak", Module: "Phone Extension", Desc: "Data orang yang tampil di hasil pencarian dan kartu kontak direktori.", Fields: []Field{

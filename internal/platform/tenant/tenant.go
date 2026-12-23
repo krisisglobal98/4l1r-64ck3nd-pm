@@ -64,6 +64,8 @@ var Prefixes = []struct {
 	{"dimension", "Dimensi", "MDM", 3}, {"dimension_value", "Nilai Dimensi", "MND", 5}, {"account_determination", "Penentuan Akun", "MPK", 4},
 	{"bank_statement_profile", "Profil Mutasi Bank", "MPB", 3},
 	{"employee_service_type", "Jenis Layanan Karyawan", "MLY", 3}, {"employee_service_team", "Tim Layanan Karyawan", "MTY", 3},
+	{"ticket_category", "Kategori Tiket", "MKI", 3}, {"ticket_priority", "Prioritas & SLA", "MSL", 3},
+	{"ticket_team", "Tim Penanganan", "MTH", 3}, {"ticket_resolution", "Kode Penyelesaian", "MRS", 3},
 }
 
 // Provisioner prepares each tenant once per process.
@@ -118,6 +120,9 @@ func (p *Provisioner) Ensure(ctx context.Context, tid string) error {
 			return err
 		}
 		if err := seedEmployee(ctx, p.DB); err != nil {
+			return err
+		}
+		if err := seedTicketSupport(ctx, p.DB); err != nil {
 			return err
 		}
 		return seedNumbering(ctx, p.DB)

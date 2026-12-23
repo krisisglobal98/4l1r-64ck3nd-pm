@@ -9,7 +9,6 @@ package employeeservice
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -269,25 +268,9 @@ func scan(row pgx.Row) (ServiceType, error) {
 	return x, nil
 }
 
-// checkCodes keeps the codes of a list that name live rows of table (in their stored spelling); an unknown one is a
-// problem. An inactive one stays when the record already holds it.
+// checkCodes keeps the codes of a list that name live rows of table (see refs.PickCodes).
 func checkCodes(ctx context.Context, db *database.DB, table, field, label string, codes, kept []string, p *record.Problems) ([]string, error) {
-	out := []string{}
-	for _, c := range codes {
-		r, err := refs.Lookup(ctx, db, table, c)
-		switch {
-		case errors.Is(err, refs.ErrNotFound):
-			p.Add(field, fmt.Sprintf("%s \"%s\" tidak ditemukan.", label, c))
-			return codes, nil
-		case err != nil:
-			return nil, err
-		case !r.Active && !containsFold(kept, r.Code):
-			p.Add(field, fmt.Sprintf("%s %s nonaktif.", label, r.Name))
-			return codes, nil
-		}
-		out = append(out, r.Code)
-	}
-	return out, nil
+	return refs.PickCodes(ctx, db, table, field, label, codes, kept, p)
 }
 
 func containsFold(list []string, s string) bool {

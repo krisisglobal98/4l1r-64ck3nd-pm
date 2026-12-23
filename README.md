@@ -24,6 +24,18 @@ with the viewer's token — key, feed URL, menu right needed, colour, icon), rea
 For e-Knowledge (documents and FAQ in `../ALIR_KNOWLEDGE_SERVICE`): Kategori Pengetahuan (`/pm/masters/knowledge-categories`,
 global, platform admin, MKG###: related module — a Beranda application id, empty = general — and order), read by everyone
 at `GET /pm/knowledge-categories` (migration 000053 seeds FAQ, Panduan Pengguna, SOP, Kebijakan Perusahaan, Materi Pelatihan).
+For Ticket Support (tickets in `../ALIR_TICKETSUPPORT_SERVICE`, migration 000054): Kategori Tiket (`/pm/masters/ticket-categories`,
+MKI###: two levels by `parentCode`, kind incident|request|question, ALIR module, approval none|supervisor|coordinator for
+requests, confidential, default priority, response/resolve minutes that replace the priority's, extra form fields, order;
+seeded with the IT helpdesk tree and "Aplikasi ALIR" with a subcategory per module), Prioritas & SLA
+(`/pm/masters/ticket-priorities`, MSL###: rank 1–9, colour, response/resolve working minutes, 24×7, warning percent,
+escalation 1 and 2 minutes, and the impact × urgency cells `person|unit|company:low|medium|high` — each cell in one
+priority; seeded P1–P4), Tim Penanganan (`/pm/masters/ticket-teams`, MTH###: categories, work locations, central, members and
+coordinators — Karyawan —, the org unit whose Kalender Kerja times the SLA; a category at a location has one active team, a
+category one central team; seeded "Tim Helpdesk TI", central for every top-level category) and Kode Penyelesaian
+(`/pm/masters/ticket-resolutions`, MRS###: outcome for the root-cause report). Every signed-in user reads what is in use at
+`GET /pm/ticket-categories`, `/pm/ticket-priorities`, `/pm/ticket-teams` (members with their employee id and coordinator flag)
+and `/pm/ticket-resolutions`. Number pattern `TKT.TICKET`, parameters `TICKET_*` (module ticket-support), form `ticket.create`.
 For e-Arsip (records in their own service later): Jadwal Retensi (`/pm/masters/retention-schedules`: years active and
 inactive, final action destroy|permanent|review, counted from the document date, its year end or an event the source
 module reports, legal basis), Tingkat Kerahasiaan (`/pm/masters/security-levels`: rank, download, print, watermark;

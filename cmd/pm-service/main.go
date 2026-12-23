@@ -80,6 +80,7 @@ import (
 	"alir.local/pm-service/internal/sysparam"
 	"alir.local/pm-service/internal/taxregistration"
 	"alir.local/pm-service/internal/taxtype"
+	"alir.local/pm-service/internal/ticketsupport"
 	"alir.local/pm-service/internal/unitreceiver"
 	"alir.local/pm-service/internal/unittype"
 	"alir.local/pm-service/internal/uom"
@@ -149,6 +150,11 @@ func run() error {
 	// Employee Self Service: the catalog of services and the HR teams that work them (requests in ALIR_ESS_SERVICE).
 	master.Routes(mux, "/pm/masters/employee-service-types", employeeservice.New(db))
 	master.Routes(mux, "/pm/masters/employee-service-teams", employeeservice.NewTeams(db))
+	master.Routes(mux, "/pm/masters/ticket-categories", ticketsupport.NewCategories(db))
+	master.Routes(mux, "/pm/masters/ticket-priorities", ticketsupport.NewPriorities(db))
+	master.Routes(mux, "/pm/masters/ticket-teams", ticketsupport.NewTeams(db))
+	master.Routes(mux, "/pm/masters/ticket-resolutions", ticketsupport.NewResolutions(db))
+	ticketsupport.ReadRoutes(mux, db)
 	master.Routes(mux, "/pm/masters/education-levels", educationlevel.New(db))
 	master.Routes(mux, "/pm/masters/work-shifts", workshift.New(db))
 	master.Routes(mux, "/pm/masters/banks", bank.New(db))

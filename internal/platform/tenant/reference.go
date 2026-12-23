@@ -321,6 +321,8 @@ var Numberings = []struct{ DocType, Name, Module, Pattern, Reset, Scope string }
 	// Employee Self Service: the letters of Layanan HR (Jenis Layanan Karyawan names the format of each).
 	{"ESS.SKK", "Surat Keterangan Kerja", "employee-self-service", "SKK/HR/{SEQ:4}/{MM}/{YYYY}", "monthly", "global"},
 	{"ESS.SKP", "Surat Keterangan Penghasilan", "employee-self-service", "SKP/HR/{SEQ:4}/{MM}/{YYYY}", "monthly", "global"},
+	// Ticket Support: one counter for the company.
+	{"TKT.TICKET", "Tiket Support", "ticket-support", "TKT/{YYYY}/{MM}/{SEQ:5}", "monthly", "global"},
 }
 
 // seedNumbering adds the standard patterns whose document type the tenant has none of yet.

@@ -37,7 +37,7 @@ type Input struct {
 }
 
 // Modules a parameter belongs to.
-var Modules = []string{"umum", "freight-forwarding", "finance", "hr", "visitor", "accounting", "phone"}
+var Modules = []string{"umum", "freight-forwarding", "finance", "hr", "visitor", "accounting", "phone", "ticket-support"}
 
 // isoCodes checks a comma-separated list of 1..max currency ISO codes (3 letters, e.g. IDR,USD).
 func isoCodes(max int) func(string) string {
@@ -65,6 +65,16 @@ func minutes(lo, hi int) func(string) string {
 	return func(v string) string {
 		if n, err := strconv.Atoi(strings.TrimSpace(v)); err != nil || n < lo || n > hi {
 			return fmt.Sprintf("Jumlah menit %d–%d.", lo, hi)
+		}
+		return ""
+	}
+}
+
+// days checks a count of days in [lo, hi].
+func days(lo, hi int) func(string) string {
+	return func(v string) string {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err != nil || n < lo || n > hi {
+			return fmt.Sprintf("Jumlah hari %d–%d.", lo, hi)
 		}
 		return ""
 	}
@@ -155,6 +165,19 @@ var Known = map[string]struct {
 	}},
 	// Phone Extension: months a unit's contacts stay verified (default 6); days a number given up waits before another
 	// extension takes it (default 30); the link scheme of the Hubungi button (default tel; sip, callto or a softphone's).
+	// Ticket Support: working days a resolved ticket waits for the reporter before it closes (default 3); days a closed
+	// ticket may still be reopened (7); working days a ticket waits for the reporter before a reminder (2) and before it
+	// closes unanswered (5); the largest attachment in MB (10).
+	"TICKET_AUTO_CLOSE_DAYS":     {"ticket-support", days(1, 30)},
+	"TICKET_REOPEN_DAYS":         {"ticket-support", days(0, 90)},
+	"TICKET_PENDING_REMIND_DAYS": {"ticket-support", days(1, 30)},
+	"TICKET_PENDING_CLOSE_DAYS":  {"ticket-support", days(1, 60)},
+	"TICKET_ATTACH_MAX_MB": {"ticket-support", func(v string) string {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err != nil || n < 1 || n > 50 {
+			return "Ukuran 1–50 MB."
+		}
+		return ""
+	}},
 	"PHONE_VERIFY_MONTHS": {"phone", func(v string) string {
 		if n, err := strconv.Atoi(strings.TrimSpace(v)); err != nil || n < 1 || n > 36 {
 			return "Jumlah bulan 1–36."

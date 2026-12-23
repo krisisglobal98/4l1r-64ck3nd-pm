@@ -95,6 +95,7 @@ var usage = map[string][]user{
 	},
 	"org_unit": {
 		{"unit di bawahnya", `SELECT count(*) FROM pm.org_unit WHERE parent_id = $1 AND NOT is_deleted`},
+		{"tim penanganan tiket", `SELECT count(*) FROM pm.ticket_team t, pm.org_unit u WHERE u.id = $1 AND NOT t.is_deleted AND lower(t.unit_code) = lower(u.code)`},
 		{"posisi", `SELECT count(*) FROM pm.position WHERE org_unit_id = $1 AND NOT is_deleted`},
 		{"approval custom", `SELECT count(*) FROM pm.custom_flow WHERE scope_unit_id = $1 AND NOT is_deleted`},
 		{"tenaga penjualan", `SELECT count(*) FROM pm.sales_person WHERE org_unit_id = $1 AND NOT is_deleted`},
@@ -125,6 +126,8 @@ var usage = map[string][]user{
 		{"tim layanan karyawan", `SELECT count(*) FROM pm.employee_service_team t, pm.work_location w WHERE w.id = $1 AND NOT t.is_deleted
 			AND EXISTS (SELECT 1 FROM unnest(t.work_location_codes) c WHERE lower(c) = lower(w.code))`},
 		{"jenis layanan karyawan", `SELECT count(*) FROM pm.employee_service_type t, pm.work_location w WHERE w.id = $1 AND NOT t.is_deleted
+			AND EXISTS (SELECT 1 FROM unnest(t.work_location_codes) c WHERE lower(c) = lower(w.code))`},
+		{"tim penanganan tiket", `SELECT count(*) FROM pm.ticket_team t, pm.work_location w WHERE w.id = $1 AND NOT t.is_deleted
 			AND EXISTS (SELECT 1 FROM unnest(t.work_location_codes) c WHERE lower(c) = lower(w.code))`},
 	},
 	"employment_status": {
@@ -204,7 +207,16 @@ var usage = map[string][]user{
 		{"pengecualian direktori", `SELECT count(*) FROM pm.directory_exception WHERE employee_id = $1 AND NOT is_deleted`},
 		{"tim layanan karyawan", `SELECT count(*) FROM pm.employee_service_team t, pm.employee e WHERE e.id = $1 AND NOT t.is_deleted
 			AND EXISTS (SELECT 1 FROM unnest(t.member_codes) c WHERE lower(c) = lower(e.code))`},
+		{"tim penanganan tiket", `SELECT count(*) FROM pm.ticket_team t, pm.employee e WHERE e.id = $1 AND NOT t.is_deleted
+			AND EXISTS (SELECT 1 FROM unnest(t.member_codes) c WHERE lower(c) = lower(e.code))`},
 	},
+	"ticket_category": {
+		{"subkategori", `SELECT count(*) FROM pm.ticket_category c, pm.ticket_category x WHERE x.id = $1 AND NOT c.is_deleted AND lower(c.parent_code) = lower(x.code)`},
+		{"tim penanganan tiket", `SELECT count(*) FROM pm.ticket_team t, pm.ticket_category x WHERE x.id = $1 AND NOT t.is_deleted
+			AND EXISTS (SELECT 1 FROM unnest(t.category_codes) c WHERE lower(c) = lower(x.code))`},
+	},
+	"ticket_priority": {{"kategori tiket (prioritas bawaan)", `SELECT count(*) FROM pm.ticket_category c, pm.ticket_priority x WHERE x.id = $1 AND NOT c.is_deleted
+		AND lower(c.priority_code) = lower(x.code)`}},
 	"approval_rule": {
 		{"delegasi", `SELECT count(*) FROM pm.delegation d JOIN pm.delegation_rule x ON x.delegation_id = d.id
 			WHERE x.approval_rule_id = $1 AND NOT d.is_deleted`},
@@ -251,6 +263,36 @@ func Pick(ctx context.Context, db *database.DB, table, field, label string, code
 		return nil, nil
 	}
 	return &r, nil
+}
+
+// PickCodes keeps the codes of a list that name live rows of table, in their stored spelling; an unknown one is a
+// problem of field. An inactive one stays when the record already holds it (kept), so old choices stay readable.
+func PickCodes(ctx context.Context, db *database.DB, table, field, label string, codes, kept []string, p *record.Problems) ([]string, error) {
+	out := []string{}
+	for _, c := range codes {
+		r, err := Lookup(ctx, db, table, c)
+		switch {
+		case errors.Is(err, ErrNotFound):
+			p.Add(field, fmt.Sprintf("%s \"%s\" tidak ditemukan.", label, c))
+			return codes, nil
+		case err != nil:
+			return nil, err
+		case !r.Active && !containsFold(kept, r.Code):
+			p.Add(field, fmt.Sprintf("%s %s nonaktif.", label, r.Name))
+			return codes, nil
+		}
+		out = append(out, r.Code)
+	}
+	return out, nil
+}
+
+func containsFold(list []string, s string) bool {
+	for _, x := range list {
+		if strings.EqualFold(x, s) {
+			return true
+		}
+	}
+	return false
 }
 
 // Duplicate is the name of another live row of table whose column equals value (case-insensitive when ci), ""
