@@ -130,6 +130,14 @@ func reset() {
 		`DELETE FROM pm.employee_service_type WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
 		`DELETE FROM pm.employee_service_team WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
 		`UPDATE pm.employee_service_team SET member_codes = '{}', work_location_codes = '{}', is_active = true, is_deleted = false, deleted_at = NULL, deleted_by = NULL, version = 1`,
+		// Ticket Support and Project Management: what the migrated tenant was seeded with stays, everything else goes.
+		`DELETE FROM pm.ticket_team WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
+		`DELETE FROM pm.ticket_category WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
+		`DELETE FROM pm.ticket_priority WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
+		`DELETE FROM pm.ticket_resolution WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
+		`DELETE FROM pm.project_type WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
+		`DELETE FROM pm.project_template WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
+		`DELETE FROM pm.project_status WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
 		// Reference masters: the standard rows of the migrated tenant stay (as seeded), everything else goes.
 		`DELETE FROM pm.commodity`, `DELETE FROM pm.location`,
 		`DELETE FROM pm.city`, `DELETE FROM pm.payment_term`, `DELETE FROM pm.tax_type`,

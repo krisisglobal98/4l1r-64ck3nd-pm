@@ -36,6 +36,15 @@ category one central team; seeded "Tim Helpdesk TI", central for every top-level
 (`/pm/masters/ticket-resolutions`, MRS###: outcome for the root-cause report). Every signed-in user reads what is in use at
 `GET /pm/ticket-categories`, `/pm/ticket-priorities`, `/pm/ticket-teams` (members with their employee id and coordinator flag)
 and `/pm/ticket-resolutions`. Number pattern `TKT.TICKET`, parameters `TICKET_*` (module ticket-support), form `ticket.create`.
+For Project Management (projects in `../ALIR_PROJECT_SERVICE`, migration 000055): Status Tugas
+(`/pm/masters/project-statuses`, MSG###: category todo|doing|done — fixed while a template uses the status —, colour, order),
+Template Proyek (`/pm/masters/project-templates`, MTR###: way of working kanban|scrum|phased, the board as rows
+`{statusCode, columnName, wipLimit}` — rows with the same column name share a column, an empty one is named after the status;
+2–12 statuses, at least one open and one done —, labels, phases with working days and first work items; phases only when
+phased) and Jenis Proyek (`/pm/masters/project-types`, MJY###: the template offered). Seeded: 6 statuses, 3 templates, 4
+kinds. Every signed-in user reads what is in use at `GET /pm/project-types`, `/pm/project-statuses` and
+`/pm/project-templates` (the board worked out into columns; the first template is the default; a record without an order, 0, comes last). A project copies its template,
+so these masters never change a running project.
 For e-Arsip (records in their own service later): Jadwal Retensi (`/pm/masters/retention-schedules`: years active and
 inactive, final action destroy|permanent|review, counted from the document date, its year end or an event the source
 module reports, legal basis), Tingkat Kerahasiaan (`/pm/masters/security-levels`: rank, download, print, watermark;

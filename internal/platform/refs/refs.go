@@ -217,6 +217,10 @@ var usage = map[string][]user{
 	},
 	"ticket_priority": {{"kategori tiket (prioritas bawaan)", `SELECT count(*) FROM pm.ticket_category c, pm.ticket_priority x WHERE x.id = $1 AND NOT c.is_deleted
 		AND lower(c.priority_code) = lower(x.code)`}},
+	"project_status": {{"template proyek", `SELECT count(*) FROM pm.project_template t, pm.project_status x WHERE x.id = $1 AND NOT t.is_deleted
+		AND EXISTS (SELECT 1 FROM jsonb_array_elements(t.statuses) s WHERE lower(s->>'statusCode') = lower(x.code))`}},
+	"project_template": {{"jenis proyek", `SELECT count(*) FROM pm.project_type p, pm.project_template x WHERE x.id = $1 AND NOT p.is_deleted
+		AND lower(p.template_code) = lower(x.code)`}},
 	"approval_rule": {
 		{"delegasi", `SELECT count(*) FROM pm.delegation d JOIN pm.delegation_rule x ON x.delegation_id = d.id
 			WHERE x.approval_rule_id = $1 AND NOT d.is_deleted`},

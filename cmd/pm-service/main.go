@@ -70,6 +70,7 @@ import (
 	"alir.local/pm-service/internal/platform/outbox"
 	"alir.local/pm-service/internal/platform/tenant"
 	"alir.local/pm-service/internal/position"
+	"alir.local/pm-service/internal/project"
 	"alir.local/pm-service/internal/protection"
 	"alir.local/pm-service/internal/receptionpost"
 	"alir.local/pm-service/internal/retention"
@@ -155,6 +156,11 @@ func run() error {
 	master.Routes(mux, "/pm/masters/ticket-teams", ticketsupport.NewTeams(db))
 	master.Routes(mux, "/pm/masters/ticket-resolutions", ticketsupport.NewResolutions(db))
 	ticketsupport.ReadRoutes(mux, db)
+	// Project Management: what a project starts with (projects in ALIR_PROJECT_SERVICE).
+	master.Routes(mux, "/pm/masters/project-types", project.NewTypes(db))
+	master.Routes(mux, "/pm/masters/project-statuses", project.NewStatuses(db))
+	master.Routes(mux, "/pm/masters/project-templates", project.NewTemplates(db))
+	project.ReadRoutes(mux, db)
 	master.Routes(mux, "/pm/masters/education-levels", educationlevel.New(db))
 	master.Routes(mux, "/pm/masters/work-shifts", workshift.New(db))
 	master.Routes(mux, "/pm/masters/banks", bank.New(db))

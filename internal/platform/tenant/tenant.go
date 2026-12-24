@@ -66,6 +66,7 @@ var Prefixes = []struct {
 	{"employee_service_type", "Jenis Layanan Karyawan", "MLY", 3}, {"employee_service_team", "Tim Layanan Karyawan", "MTY", 3},
 	{"ticket_category", "Kategori Tiket", "MKI", 3}, {"ticket_priority", "Prioritas & SLA", "MSL", 3},
 	{"ticket_team", "Tim Penanganan", "MTH", 3}, {"ticket_resolution", "Kode Penyelesaian", "MRS", 3},
+	{"project_type", "Jenis Proyek", "MJY", 3}, {"project_status", "Status Tugas", "MSG", 3}, {"project_template", "Template Proyek", "MTR", 3},
 }
 
 // Provisioner prepares each tenant once per process.
@@ -123,6 +124,9 @@ func (p *Provisioner) Ensure(ctx context.Context, tid string) error {
 			return err
 		}
 		if err := seedTicketSupport(ctx, p.DB); err != nil {
+			return err
+		}
+		if err := seedProject(ctx, p.DB); err != nil {
 			return err
 		}
 		return seedNumbering(ctx, p.DB)
