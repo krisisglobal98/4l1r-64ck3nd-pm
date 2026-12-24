@@ -22,13 +22,13 @@ var ApprovalLabels = map[string]string{"none": "Tanpa persetujuan", "supervisor"
 // Modules a category may be about (T1: every ALIR module): the Beranda application ids of the modules in use, and
 // the company calendar.
 var Modules = []string{"authentication", "portal-master", "employee-self-service", "employee-management", "accounting", "analytic",
-	"freight-forwarding", "e-knowledge", "meeting-room", "phone-extension", "e-archive", "calendar", "visitor", "ticket-support"}
+	"freight-forwarding", "e-knowledge", "meeting-room", "phone-extension", "e-archive", "calendar", "visitor", "ticket-support", "project"}
 
 var ModuleLabels = map[string]string{"authentication": "Authentication", "portal-master": "Portal Master Data",
 	"employee-self-service": "Employee Self Service", "employee-management": "Employee Management", "accounting": "Akunting & Finance",
 	"analytic": "Analytic", "freight-forwarding": "Freight Forwarding", "e-knowledge": "e-Knowledge", "meeting-room": "Meeting Room",
 	"phone-extension": "Phone Extension", "e-archive": "e-Arsip", "calendar": "Kalender Perusahaan", "visitor": "Buku Tamu",
-	"ticket-support": "Ticket Support"}
+	"ticket-support": "Ticket Support", "project": "Project Management"}
 
 // Impacts and urgencies of the priority matrix; a cell is "<impact>:<urgency>".
 var (

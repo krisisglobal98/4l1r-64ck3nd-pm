@@ -64,6 +64,7 @@ var TicketCategories = []ticketCategory{
 		{Name: "Kalender Perusahaan", Kind: "incident", Module: "calendar"},
 		{Name: "Buku Tamu", Kind: "incident", Module: "visitor"},
 		{Name: "Ticket Support", Kind: "incident", Module: "ticket-support"},
+		{Name: "Project Management", Kind: "incident", Module: "project"},
 	}},
 	{Name: "Pertanyaan Umum", Kind: "question"},
 }
