@@ -31,10 +31,12 @@ func statusImportSpec() *master.Import {
 func typeImportSpec(db *database.DB) *master.Import {
 	return &master.Import{
 		Unique: []master.ImportUnique{{Key: "name", Column: "name"}},
+		Alias:  map[string]string{"fields": "Field Tambahan", "fields.*.name": "Field Tambahan", "fields.*.kind": "Field Tambahan", "fields.*.options": "Field Tambahan"},
 		Columns: master.Columns([]master.ImportColumn{
 			master.CodeColumn("MJY001"),
 			master.NameColumn("Nama Jenis Proyek", "Teknologi Informasi"),
 			{Header: "Template Bawaan", Key: "templateCode", Convert: master.Lookup(db, "project_template", "Template proyek", "code", "name"), Hint: "Kode atau nama Template Proyek yang ditawarkan saat membuat proyek jenis ini. Kosong: template pertama.", Example: "Scrum Pengembangan", Width: 26},
+			{Header: "Field Tambahan", Key: "fields", Convert: fieldCell, Hint: "Isian tambahan pada setiap pekerjaan proyek jenis ini. Satu field per baris (Alt+Enter): Nama | jenis | pilihan. Jenis: Teks, Angka, Tanggal, Pilihan, atau Ya/Tidak (kosong: Teks). Pilihan dipisah koma, hanya untuk jenis Pilihan.", Example: "Nomor Anggaran | Teks", Width: 40},
 			sortColumn(),
 		}, master.TailColumns()),
 		Lists: func(ctx context.Context) ([]master.ImportList, error) {

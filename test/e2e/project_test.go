@@ -6,6 +6,7 @@ package e2e
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -289,6 +290,57 @@ func TestProjectMasters(t *testing.T) {
 		y := upload(t, pjyBase, true, []any{"Kode", "Nama Jenis Proyek", "Template Bawaan"}, []any{"", uniq("Impor Jenis "), strings.ToUpper(name)})
 		if y.Obj["committed"] != true || must(t, call(t, "GET", pjyBase+"/"+rowCode(y, 0), nil), 200).str("templateCode") != rowCode(x, 0) {
 			t.Errorf("kind %s %s", counts(y), rowProblems(y, 0))
+		}
+	})
+
+	t.Run("PJ08 extra fields of a kind of project: checked, keyed once, kept under a new name, read by the project service", func(t *testing.T) {
+		field := func(name, kind string, more ...any) map[string]any {
+			f := map[string]any{"name": name, "kind": kind}
+			for i := 0; i+1 < len(more); i += 2 {
+				f[more[i].(string)] = more[i+1]
+			}
+			return f
+		}
+		for what, bad := range map[string][]any{
+			"fields.0.name":    {field("", "text")},
+			"fields.1.name":    {field("Lokasi", "text"), field("lokasi", "date")},
+			"fields.0.kind":    {field("Lokasi", "warna")},
+			"fields.0.options": {field("Kota", "choice", "options", "Jakarta, jakarta")},
+		} {
+			if r := call(t, "POST", pjyBase, map[string]any{"name": uniq("Salah "), "fields": bad}); want(t, r, 422) && r.problem(what) == "" {
+				t.Errorf("%s: %s", what, r.Raw)
+			}
+		}
+		many := []any{}
+		for i := range 21 {
+			many = append(many, field(fmt.Sprint("F", i), "text"))
+		}
+		if r := call(t, "POST", pjyBase, map[string]any{"name": uniq("Salah "), "fields": many}); want(t, r, 422) && r.problem("fields") == "" {
+			t.Errorf("too many: %s", r.Raw)
+		}
+		name := uniq("Jenis Field ")
+		x := must(t, call(t, "POST", pjyBase, map[string]any{"name": name, "fields": []any{field("Nomor Anggaran", "text", "key", "karangan"),
+			field("Kota", "choice", "options", "Jakarta; Bandung")}}), 201)
+		had := objs(x.Obj["fields"])
+		k0, k1 := had[0]["key"].(string), had[1]["key"].(string)
+		if k0 == "" || k0 == "karangan" || k0 == k1 || had[1]["options"] != "Jakarta, Bandung" || had[0]["options"] != nil {
+			t.Fatalf("made: %s", x.Raw)
+		}
+		x = must(t, call(t, "PUT", pjyBase+"/"+x.str("code"), map[string]any{"code": x.str("code"), "name": name, "version": x.Obj["version"], "fields": []any{
+			field("Kota Asal", "choice", "key", k1, "options", "Jakarta, Bandung, Bogor"), field("nomor anggaran", "text"), field("Tanggal Serah", "date")}}), 200)
+		now := objs(x.Obj["fields"])
+		if now[0]["key"] != k1 || now[1]["key"] != k0 || now[2]["key"] == "" || now[2]["key"] == k0 || now[2]["key"] == k1 {
+			t.Errorf("changed: %s", x.Raw)
+		}
+		read := find(must(t, call(t, "GET", "/pm/project-types", nil), 200).List, x.str("code"))
+		if f := objs(read["fields"]); len(f) != 3 || f[0]["name"] != "Kota Asal" || len(f[0]["options"].([]any)) != 3 || len(f[1]["options"].([]any)) != 0 {
+			t.Errorf("read: %v", read)
+		}
+		head := []any{"Kode", "Nama Jenis Proyek", "Field Tambahan"}
+		y := upload(t, pjyBase, false, head, []any{"", uniq("Impor Jenis "), "Biaya | Angka\nDisetujui | Ya/Tidak\nCatatan"}, []any{"", uniq("Salah "), "Biaya | Uang"},
+			[]any{"", uniq("Salah "), "Kota | Pilihan | Jakarta"})
+		if y.Obj["added"] != 1.0 || y.Obj["failed"] != 2.0 || !strings.Contains(rowProblems(y, 1), "tidak dikenal") || !strings.Contains(rowProblems(y, 2), "Field Tambahan") {
+			t.Errorf("workbook %s %s", counts(y), trunc(y.Raw))
 		}
 	})
 }

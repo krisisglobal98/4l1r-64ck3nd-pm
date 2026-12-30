@@ -47,13 +47,14 @@ type TypeView struct {
 	Name         string  `json:"name"`
 	Description  *string `json:"description"`
 	TemplateCode *string `json:"templateCode"`
+	Fields       []Field `json:"fields"`
 }
 
 // ReadRoutes serves what is in use to every signed-in user (the form of a new project, and the project service with its
 // service token), whatever their rights on the masters themselves:
 //
-//	GET /pm/project-types       active kinds in order: [{code, name, description, templateCode}]; templateCode is null
-//	                            when its template is not in use
+//	GET /pm/project-types       active kinds in order: [{code, name, description, templateCode, fields: [{key,
+//	                            name, kind, options: []}]}]; templateCode is null when its template is not in use
 //	GET /pm/project-statuses    active statuses in order: [{code, name, category, color}]
 //	GET /pm/project-templates   active templates in order (the first is the default), the board worked out: [{code,
 //	                            name, description, method, columns: [{name, wipLimit, statuses: [{code, name, category,
@@ -97,8 +98,13 @@ func collect[T any](ctx context.Context, db *database.DB, scan func(pgx.Rows) (T
 func types(ctx context.Context, db *database.DB) ([]TypeView, error) {
 	return collect(ctx, db, func(rows pgx.Rows) (TypeView, error) {
 		var x TypeView
-		return x, rows.Scan(&x.Code, &x.Name, &x.Description, &x.TemplateCode)
-	}, `SELECT x.code, x.name, x.description, t.code FROM pm.project_type x
+		var raw []byte
+		err := rows.Scan(&x.Code, &x.Name, &x.Description, &x.TemplateCode, &raw)
+		if err == nil {
+			x.Fields, err = fieldsOf(raw)
+		}
+		return x, err
+	}, `SELECT x.code, x.name, x.description, t.code, x.fields FROM pm.project_type x
 		LEFT JOIN pm.project_template t ON lower(t.code) = lower(x.template_code) AND `+strings.ReplaceAll(live, "x.", "t.")+`
 		WHERE `+live+` ORDER BY `+byOrder("x."))
 }
