@@ -17,6 +17,7 @@ import (
 	"alir.local/pm-service/internal/approvalsetting"
 	"alir.local/pm-service/internal/archiveclass"
 	"alir.local/pm-service/internal/archivesource"
+	"alir.local/pm-service/internal/attendance"
 	"alir.local/pm-service/internal/bank"
 	"alir.local/pm-service/internal/bankstatementprofile"
 	"alir.local/pm-service/internal/building"
@@ -161,6 +162,11 @@ func run() error {
 	master.Routes(mux, "/pm/masters/project-statuses", project.NewStatuses(db))
 	master.Routes(mux, "/pm/masters/project-templates", project.NewTemplates(db))
 	project.ReadRoutes(mux, db)
+	// Absensi: schedules, what a day counts as, leave (schedules and attendance in ALIR_ATTENDANCE_SERVICE); Shift Kerja below.
+	master.Routes(mux, "/pm/masters/work-patterns", attendance.NewPatterns(db))
+	master.Routes(mux, "/pm/masters/attendance-codes", attendance.NewCodes(db))
+	master.Routes(mux, "/pm/masters/leave-types", attendance.NewLeaves(db))
+	attendance.ReadRoutes(mux, db)
 	master.Routes(mux, "/pm/masters/education-levels", educationlevel.New(db))
 	master.Routes(mux, "/pm/masters/work-shifts", workshift.New(db))
 	master.Routes(mux, "/pm/masters/banks", bank.New(db))

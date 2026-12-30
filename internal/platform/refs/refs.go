@@ -136,7 +136,13 @@ var usage = map[string][]user{
 			AND EXISTS (SELECT 1 FROM unnest(t.employment_type_codes) c WHERE lower(c) = lower(x.code))`},
 	},
 	"education_level": {{"karyawan", `SELECT count(*) FROM pm.employee WHERE education_level_id = $1 AND NOT is_deleted`}},
-	"work_shift":      {{"karyawan", `SELECT count(*) FROM pm.employee WHERE work_shift_id = $1 AND NOT is_deleted`}},
+	"work_shift": {
+		{"karyawan", `SELECT count(*) FROM pm.employee WHERE work_shift_id = $1 AND NOT is_deleted`},
+		{"pola jadwal", `SELECT count(*) FROM pm.work_pattern t, pm.work_shift x WHERE x.id = $1 AND NOT t.is_deleted
+			AND EXISTS (SELECT 1 FROM jsonb_array_elements(t.days) d WHERE lower(d->>'shiftCode') = lower(x.code))`},
+	},
+	"attendance_code": {{"jenis cuti dan izin", `SELECT count(*) FROM pm.leave_type t, pm.attendance_code x WHERE x.id = $1 AND NOT t.is_deleted
+		AND lower(t.attendance_code) = lower(x.code)`}},
 	"bank": {
 		{"karyawan", `SELECT count(*) FROM pm.employee WHERE bank_id = $1 AND NOT is_deleted`},
 		{"rekening mitra bisnis", `SELECT count(DISTINCT x.id) FROM pm.business_partner x JOIN pm.business_partner_bank_account a ON a.business_partner_id = x.id WHERE a.bank_id = $1 AND NOT x.is_deleted`},

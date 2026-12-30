@@ -138,6 +138,10 @@ func reset() {
 		`DELETE FROM pm.project_type WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
 		`DELETE FROM pm.project_template WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
 		`DELETE FROM pm.project_status WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
+		// Absensi: the seeded codes and leave types of the migrated tenant stay.
+		`DELETE FROM pm.work_pattern`,
+		`DELETE FROM pm.leave_type WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
+		`DELETE FROM pm.attendance_code WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
 		// Reference masters: the standard rows of the migrated tenant stay (as seeded), everything else goes.
 		`DELETE FROM pm.commodity`, `DELETE FROM pm.location`,
 		`DELETE FROM pm.city`, `DELETE FROM pm.payment_term`, `DELETE FROM pm.tax_type`,

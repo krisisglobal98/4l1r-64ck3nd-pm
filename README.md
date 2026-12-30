@@ -45,6 +45,16 @@ phased) and Jenis Proyek (`/pm/masters/project-types`, MJY###: the template offe
 kinds. Every signed-in user reads what is in use at `GET /pm/project-types`, `/pm/project-statuses` and
 `/pm/project-templates` (the board worked out into columns; the first template is the default; a record without an order, 0, comes last). A project copies its template,
 so these masters never change a running project.
+For Absensi (schedules, attendance and leave in `../ALIR_ATTENDANCE_SERVICE`, migration 000057): Shift Kerja gains break, late and
+early tolerance and the punch windows before and after (shift and windows together at most 24 hours, so a punch belongs to one
+shift); Pola Jadwal (`/pm/masters/work-patterns`, MJW###: a cycle of up to 62 days, each a shift or a day off, starting on Monday
+— then 7, 14, 21 … days — or on the assignment date; `followHoliday` for offices), Kode Kehadiran
+(`/pm/masters/attendance-codes`, MKH###: symbol for the recap, daily result it stands for, workday / paid / cuts wage) and Jenis
+Cuti dan Izin (`/pm/masters/leave-types`, MJC###: quota per year, per request or none, workdays or calendar days, who may apply,
+approval steps, documents and whether they are medical). Seeded: 11 codes and 13 leave types; shifts and patterns are the
+company's own and are not seeded. HR checks the seeded quotas against the Peraturan Perusahaan before use. Every signed-in user
+reads what is in use at `GET /pm/work-shifts`, `/pm/work-patterns`, `/pm/attendance-codes` and `/pm/leave-types` (`?all=true`
+adds records out of use, marked `inUse: false`, for reading old days).
 For e-Arsip (records in their own service later): Jadwal Retensi (`/pm/masters/retention-schedules`: years active and
 inactive, final action destroy|permanent|review, counted from the document date, its year end or an event the source
 module reports, legal basis), Tingkat Kerahasiaan (`/pm/masters/security-levels`: rank, download, print, watermark;
@@ -235,7 +245,8 @@ the JSON (see `migrations/000001_org_level.up.sql` and `internal/platform/record
   an operational unit; user scopes (Authentication) reach down to them.
 - **Karyawan:** one live employee per NIK; status kepegawaian required, education, shift and bank optional. A
   position's holder and Plt and a delegation's delegate are employees (Plt never the holder; a delegate never the
-  holder of the position). Shift times are wall-clock HH:MM; a shift ending the next day is a night shift.
+  holder of the position). Shift times are wall-clock HH:MM; a shift ending the next day is a night shift. Its
+  punch windows and tolerances (minutes) are read by Absensi.
 - **Reference masters:** ISO codes (`isoCode` ISO 4217; `iso2`/`iso3` ISO 3166) are separate unique columns; the
   business `code` is still generated (MMU, MNG, MKT, MTP, MPJ). Negara, Mata Uang and Incoterms are **global** (migration
   000020): one set for every tenant, outside Row-Level Security (`Spec.Global`); every company reads them, only the
