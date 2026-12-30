@@ -1,8 +1,9 @@
 // Package attendance holds the masters of Absensi (concept 2026-12-30, decisions A1–A10): "Pola Jadwal" (menu
-// pm.workPattern), a cycle of shifts and days off; "Kode Kehadiran" (pm.attendanceCode), what a day counts as; and "Jenis
-// Cuti dan Izin" (pm.leaveType), who may ask for which leave, for how long and with what. Shift Kerja is package workshift.
-// Schedules, punches, balances and requests live in ALIR_ATTENDANCE_SERVICE, which reads these at GET /pm/work-shifts,
-// /pm/work-patterns, /pm/attendance-codes and /pm/leave-types.
+// pm.workPattern), a cycle of shifts and days off; "Kode Kehadiran" (pm.attendanceCode), what a day counts as; "Jenis Cuti
+// dan Izin" (pm.leaveType), who may ask for which leave, for how long and with what; and "Aturan Lembur"
+// (pm.overtimeRule), how the hours of an overtime count. Shift Kerja is package workshift. Schedules, punches, balances and
+// requests live in ALIR_ATTENDANCE_SERVICE, which reads these at GET /pm/work-shifts, /pm/work-patterns,
+// /pm/attendance-codes, /pm/leave-types and /pm/overtime-rules.
 package attendance
 
 import (

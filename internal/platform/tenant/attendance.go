@@ -78,10 +78,24 @@ var LeaveTypes = []LeaveType{
 		Description: "Memotong upah sesuai Kode Kehadirannya."},
 }
 
-// seedAttendance adds the default Kode Kehadiran and Jenis Cuti dan Izin, each only to a company that never had any (deleted
-// ones count: what a company removed does not come back). A leave whose code is not there under its seeded symbol is left
-// out. Shifts and patterns are the company's own hours and are not seeded: without a pattern a unit follows its Kalender
-// Kerja.
+// seedOvertime adds the Aturan Lembur a company starts with: the multipliers and limits of PP 35/2021, every minute counted
+// and nobody left out (Pasal 26 to 32).
+func seedOvertime(ctx context.Context, db *database.DB) error {
+	code, err := (codeprefix.Postgres{DB: db}).Next(ctx, "overtime_rule")
+	if err != nil {
+		return err
+	}
+	_, err = db.Q(ctx).Exec(ctx, `INSERT INTO pm.overtime_rule (code, name, description, workday, rest5, rest6, short, late_days, legal_basis, created_by) VALUES ($1, 'Lembur PP 35/2021', $2,
+		'[{"upTo":1,"factor":1.5},{"upTo":null,"factor":2}]', '[{"upTo":8,"factor":2},{"upTo":9,"factor":3},{"upTo":null,"factor":4}]',
+		'[{"upTo":7,"factor":2},{"upTo":8,"factor":3},{"upTo":null,"factor":4}]', '[{"upTo":5,"factor":2},{"upTo":6,"factor":3},{"upTo":null,"factor":4}]', 1, 'PP 35/2021 Pasal 26 sampai 32', $3)`,
+		code, review, systemUser)
+	return err
+}
+
+// seedAttendance adds the default Kode Kehadiran, Jenis Cuti dan Izin and Aturan Lembur, each only to a company that never
+// had any (deleted ones count: what a company removed does not come back). A leave whose code is not there under its seeded
+// symbol is left out. Shifts and patterns are the company's own hours and are not seeded: without a pattern a unit follows
+// its Kalender Kerja.
 func seedAttendance(ctx context.Context, db *database.DB) error {
 	codes := codeprefix.Postgres{DB: db}
 	empty := func(table string) (bool, error) {
@@ -101,6 +115,13 @@ func seedAttendance(ctx context.Context, db *database.DB) error {
 				VALUES ($1, $2, nullif($3::text, ''), $4, $5, $6, $7, $8, $9, $10, $11)`, code, x.Name, x.Description, x.Symbol, x.Category, x.Workday, x.Paid, x.CutsWage, x.Color, (i+1)*10, systemUser); err != nil {
 				return err
 			}
+		}
+	}
+	if ok, err := empty("overtime_rule"); err != nil {
+		return err
+	} else if ok {
+		if err := seedOvertime(ctx, db); err != nil {
+			return err
 		}
 	}
 	if ok, err := empty("leave_type"); err != nil || !ok {

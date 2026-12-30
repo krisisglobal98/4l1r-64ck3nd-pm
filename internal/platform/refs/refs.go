@@ -110,10 +110,12 @@ var usage = map[string][]user{
 	},
 	"grade": {
 		{"jabatan", `SELECT count(*) FROM pm.jabatan WHERE grade_id = $1 AND NOT is_deleted`},
+		{"aturan lembur", `SELECT count(*) FROM pm.overtime_rule o, pm.grade x WHERE x.id = $1 AND NOT o.is_deleted AND EXISTS (SELECT 1 FROM unnest(o.exempt_grades) c WHERE lower(c) = lower(x.code))`},
 	},
 	"jabatan": {
 		{"posisi", `SELECT count(*) FROM pm.position WHERE jabatan_id = $1 AND NOT is_deleted`},
 		{"jenis unit", `SELECT count(*) FROM pm.unit_type WHERE head_jabatan_id = $1 AND NOT is_deleted`},
+		{"aturan lembur", `SELECT count(*) FROM pm.overtime_rule o, pm.jabatan x WHERE x.id = $1 AND NOT o.is_deleted AND EXISTS (SELECT 1 FROM unnest(o.exempt_jabatan) c WHERE lower(c) = lower(x.code))`},
 	},
 	"position": {
 		{"posisi yang melapor ke sini", `SELECT count(*) FROM pm.position WHERE reports_to_id = $1 AND NOT is_deleted`},

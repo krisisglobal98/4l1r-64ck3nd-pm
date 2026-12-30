@@ -54,7 +54,12 @@ Cuti dan Izin (`/pm/masters/leave-types`, MJC###: quota per year, per request or
 approval steps, documents and whether they are medical). Seeded: 11 codes and 13 leave types; shifts and patterns are the
 company's own and are not seeded. HR checks the seeded quotas against the Peraturan Perusahaan before use. Every signed-in user
 reads what is in use at `GET /pm/work-shifts`, `/pm/work-patterns`, `/pm/attendance-codes` and `/pm/leave-types` (`?all=true`
-adds records out of use, marked `inUse: false`, for reading old days).
+adds records out of use, marked `inUse: false`, for reading old days). Aturan Lembur (`/pm/masters/overtime-rules`, MLB###,
+migration 000058) says how overtime counts: the multipliers for a workday, a day off or holiday in a 5- and in a 6-day week, and an
+official holiday on the shortest workday; rounding; the daily and weekly hours warned about; from how many hours food and
+drink are due; and the grades and jabatan not owed overtime pay, which needs the company regulation that says so. Seeded with
+PP 35/2021. The rule of a date is the active one in force then with the latest start; the attendance service reads them at
+`GET /pm/overtime-rules`, with the exempt grades worked out into jabatan.
 For e-Arsip (records in their own service later): Jadwal Retensi (`/pm/masters/retention-schedules`: years active and
 inactive, final action destroy|permanent|review, counted from the document date, its year end or an event the source
 module reports, legal basis), Tingkat Kerahasiaan (`/pm/masters/security-levels`: rank, download, print, watermark;

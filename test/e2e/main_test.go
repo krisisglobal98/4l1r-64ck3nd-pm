@@ -140,6 +140,7 @@ func reset() {
 		`DELETE FROM pm.project_status WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
 		// Absensi: the seeded codes and leave types of the migrated tenant stay.
 		`DELETE FROM pm.work_pattern`,
+		`DELETE FROM pm.overtime_rule WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
 		`DELETE FROM pm.leave_type WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
 		`DELETE FROM pm.attendance_code WHERE tenant_id <> '` + tenantA + `' OR created_by <> '` + systemID + `'`,
 		// Reference masters: the standard rows of the migrated tenant stay (as seeded), everything else goes.

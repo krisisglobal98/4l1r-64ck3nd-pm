@@ -1,7 +1,8 @@
 //go:build e2e
 
 // Absensi, Tahap 0 (Portal Master side): Shift Kerja with its rules, Pola Jadwal, Kode Kehadiran, Jenis Cuti dan Izin, and
-// what the attendance service reads at GET /pm/work-shifts, /pm/work-patterns, /pm/attendance-codes and /pm/leave-types.
+// what the attendance service reads at GET /pm/work-shifts, /pm/work-patterns, /pm/attendance-codes, /pm/leave-types and
+// /pm/overtime-rules (Aturan Lembur, Tahap 4).
 package e2e
 
 import (
@@ -15,7 +16,23 @@ const (
 	mjwBase = "/pm/masters/work-patterns"
 	mkhBase = "/pm/masters/attendance-codes"
 	mjcBase = "/pm/masters/leave-types"
+	mlbBase = "/pm/masters/overtime-rules"
 )
+
+type tier = map[string]any
+
+// tiersOf writes multipliers short: 1, 1.5, 0, 2 is up to hour 1 × 1.5, then × 2.
+func tiersOf(pairs ...any) []any {
+	out := []any{}
+	for i := 0; i+1 < len(pairs); i += 2 {
+		x := tier{"factor": pairs[i+1], "upTo": pairs[i]}
+		if pairs[i] == 0 {
+			x["upTo"] = nil
+		}
+		out = append(out, x)
+	}
+	return out
+}
 
 func TestAttendanceMasters(t *testing.T) {
 	shift := func(t *testing.T, start, end string) string {
@@ -288,5 +305,96 @@ func TestAttendanceMasters(t *testing.T) {
 		for _, base := range []string{wsBase, mjwBase, mkhBase, mjcBase} {
 			must(t, call(t, "GET", base+"/template.xlsx", nil), 200)
 		}
+	})
+	t.Run("AB09 the overtime rule of PP 35/2021 is there, and a rule says how every hour counts", func(t *testing.T) {
+		l := must(t, call(t, "GET", mlbBase, nil), 200)
+		x := byName(l.List)["Lembur PP 35/2021"]
+		if x == nil || !genCodeOf("MLB").MatchString(x["code"].(string)) || x["dayLimit"] != 4.0 || x["weekLimit"] != 18.0 || x["mealHours"] != 4.0 || x["roundTo"] != 1.0 || x["exemptBasis"] != nil {
+			t.Fatalf("seed: %v", x)
+		}
+		short := func(list any) (out string) {
+			for _, d := range objs(list) {
+				out += fmt.Sprintf("%v×%v ", d["upTo"], d["factor"])
+			}
+			return strings.TrimSpace(out)
+		}
+		for key, want := range map[string]string{"workday": "1×1.5 <nil>×2", "rest5": "8×2 9×3 <nil>×4", "rest6": "7×2 8×3 <nil>×4", "short": "5×2 6×3 <nil>×4"} {
+			if got := short(x[key]); got != want {
+				t.Errorf("%s: %s, want %s", key, got, want)
+			}
+		}
+		body := func(more ...any) map[string]any {
+			m := map[string]any{"name": uniq("Aturan "), "workday": tiersOf(1, 1.5, 0, 2), "rest5": tiersOf(8, 2, 9, 3, 0, 4), "rest6": tiersOf(7, 2, 8, 3, 0, 4), "short": tiersOf(0, 2)}
+			for i := 0; i+1 < len(more); i += 2 {
+				m[more[i].(string)] = more[i+1]
+			}
+			return m
+		}
+		refuse(t, mlbBase, []bad{
+			{body("workday", nil), "workday", "wajib diisi"},
+			{body("workday", tiersOf(1, 1.5)), "workday.0.upTo", "Kosongkan di baris terakhir"},
+			{body("rest5", tiersOf(8, 2, 8, 3, 0, 4)), "rest5.1.upTo", "harus naik"},
+			{body("rest6", tiersOf(0, 2, 8, 3)), "rest6.0.upTo", "wajib diisi"},
+			{body("short", tiersOf(0, 0.5)), "short.0.factor", "antara 1 dan 10"},
+			{body("roundTo", 7), "roundTo", "membagi satu jam"},
+			{body("roundMode", "sideways"), "roundMode", "salah satu"},
+			{body("dayLimit", 3.3), "dayLimit", "setengah jam"},
+			{body("dayLimit", 5, "weekLimit", 4), "weekLimit", "tidak boleh kurang"},
+			{body("exemptGrades", []string{"NOPE"}, "exemptBasis", "PP Pasal 9"), "exemptGrades", "tidak ditemukan"},
+			{body("exemptBasis", "PP Pasal 9"), "exemptBasis", "Pilih grade atau jabatannya"},
+			{map[string]any{"name": "lembur pp 35/2021"}, "name", ""},
+		})
+	})
+
+	t.Run("AB10 who is not owed overtime pay needs its regulation; the attendance service gets the jabatan, those of a grade included", func(t *testing.T) {
+		grade := must(t, call(t, "POST", grBase, map[string]any{"name": uniq("Manajer "), "rank": nextGradeRank()}), 201).str("code")
+		of := must(t, call(t, "POST", jbBase, map[string]any{"name": uniq("Kepala "), "gradeCode": grade, "kind": "fungsional", "levelCode": "unit"}), 201).str("code")
+		staff := must(t, call(t, "POST", grBase, map[string]any{"name": uniq("Staf "), "rank": nextGradeRank()}), 201).str("code")
+		named := must(t, call(t, "POST", jbBase, map[string]any{"name": uniq("Penasihat "), "gradeCode": staff, "kind": "fungsional", "levelCode": "unit"}), 201).str("code")
+		other := must(t, call(t, "POST", jbBase, map[string]any{"name": uniq("Staf "), "gradeCode": staff, "kind": "fungsional", "levelCode": "unit"}), 201).str("code")
+		body := map[string]any{"name": uniq("Aturan 2027 "), "workday": tiersOf(1, 1.5, 0, 2), "rest5": tiersOf(0, 2), "rest6": tiersOf(0, 2), "short": tiersOf(0, 2), "validFrom": "2027-01-01",
+			"roundTo": 30, "roundMode": "nearest", "minMinutes": 30, "lateDays": 3, "exemptGrades": []string{strings.ToLower(grade)}, "exemptJabatan": []string{named}}
+		if x := call(t, "POST", mlbBase, body); want(t, x, 422) && !strings.Contains(x.problem("exemptBasis"), "Pasal 27") {
+			t.Errorf("no basis: %s", x.Raw)
+		}
+		body["exemptBasis"] = "Peraturan Perusahaan Pasal 21"
+		x := must(t, call(t, "POST", mlbBase, body), 201)
+		if fmt.Sprint(x.Obj["exemptGrades"]) != "["+grade+"]" {
+			t.Errorf("stored: %s", x.Raw)
+		}
+		l := must(t, call(t, "GET", "/pm/overtime-rules?all=true", nil), 200).List
+		if l[0]["code"] != x.str("code") || l[0]["validFrom"] != "2027-01-01" || l[0]["active"] != true || l[0]["roundTo"] != 30.0 {
+			t.Fatalf("read: %v", l[0])
+		}
+		if got := fmt.Sprint(l[0]["exemptJabatan"]); !strings.Contains(got, of) || !strings.Contains(got, named) || strings.Contains(got, other) {
+			t.Errorf("exempt: %s", got)
+		}
+		// Not yet in force: only with ?all=true. In use: neither the grade nor the jabatan can be deleted.
+		for _, y := range must(t, call(t, "GET", "/pm/overtime-rules", nil), 200).List {
+			if y["code"] == x.str("code") && l[0]["inUse"] != true {
+				t.Errorf("listed before its start: %v", y)
+			}
+		}
+		for _, path := range []string{grBase + "/" + grade, jbBase + "/" + named} {
+			if d := call(t, "DELETE", path, nil); d.Status != 409 || !strings.Contains(string(d.Raw), "aturan lembur") {
+				t.Errorf("delete %s: %d %s", path, d.Status, d.Raw)
+			}
+		}
+	})
+
+	t.Run("AB11 Excel: multipliers written short", func(t *testing.T) {
+		head := []any{"Kode", "Nama Aturan", "Hari Kerja", "Hari Libur (5 hari kerja)", "Hari Libur (6 hari kerja)", "Libur Resmi di Hari Terpendek", "Pembulatan (menit)", "Arah Pembulatan"}
+		y := upload(t, mlbBase, true, head, []any{"", uniq("Impor "), "1 = 1.5, seterusnya = 2", "8=2, 9=3, seterusnya=4", "7 = 2\n8 = 3\nseterusnya = 4", "Seterusnya = 2", 15, "Terdekat"})
+		if y.Obj["added"] != 1.0 {
+			t.Fatalf("added: %s", trunc(y.Raw))
+		}
+		if g := must(t, call(t, "GET", mlbBase+"/"+rowCode(y, 0), nil), 200); len(objs(g.Obj["rest6"])) != 3 || objs(g.Obj["workday"])[0]["factor"] != 1.5 || g.Obj["roundTo"] != 15.0 || g.str("roundMode") != "nearest" {
+			t.Errorf("stored: %s", g.Raw)
+		}
+		y = upload(t, mlbBase, false, head[:6], []any{"", uniq("Salah "), "satu setengah", "seterusnya=2", "seterusnya=2", "seterusnya=2"}, []any{"", uniq("Salah "), "1 = 1.5", "seterusnya=2", "seterusnya=2", "seterusnya=2"})
+		if y.Obj["failed"] != 2.0 || !strings.Contains(rowProblems(y, 0), "Hari Kerja: Tulis seperti") || !strings.Contains(rowProblems(y, 1), "Hari Kerja: ") {
+			t.Errorf("problems: %s | %s", rowProblems(y, 0), rowProblems(y, 1))
+		}
+		must(t, call(t, "GET", mlbBase+"/template.xlsx", nil), 200)
 	})
 }
