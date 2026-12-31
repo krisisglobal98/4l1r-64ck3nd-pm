@@ -2,7 +2,7 @@
 
 // Absensi, Tahap 0 (Portal Master side): Shift Kerja with its rules, Pola Jadwal, Kode Kehadiran, Jenis Cuti dan Izin, and
 // what the attendance service reads at GET /pm/work-shifts, /pm/work-patterns, /pm/attendance-codes, /pm/leave-types and
-// /pm/overtime-rules (Aturan Lembur, Tahap 4).
+// /pm/overtime-rules (Aturan Lembur, Tahap 4) and /pm/attendance-locations (Lokasi Absen, Tahap 6).
 package e2e
 
 import (
@@ -17,6 +17,7 @@ const (
 	mkhBase = "/pm/masters/attendance-codes"
 	mjcBase = "/pm/masters/leave-types"
 	mlbBase = "/pm/masters/overtime-rules"
+	mlnBase = "/pm/masters/attendance-locations"
 )
 
 type tier = map[string]any
@@ -396,5 +397,72 @@ func TestAttendanceMasters(t *testing.T) {
 			t.Errorf("problems: %s | %s", rowProblems(y, 0), rowProblems(y, 1))
 		}
 		must(t, call(t, "GET", mlbBase+"/template.xlsx", nil), 200)
+	})
+
+	place := func(t *testing.T) string {
+		t.Helper()
+		return must(t, call(t, "POST", wlBase, map[string]any{"name": uniq("Kantor "), "kind": "remote"}), 201).str("code")
+	}
+	t.Run("AB12 a Lokasi Absen is a point with a radius at a Lokasi Kerja; the attendance service reads those in use", func(t *testing.T) {
+		at := place(t)
+		body := func(more ...any) map[string]any {
+			m := map[string]any{"name": uniq("Gerbang "), "workLocationCode": at, "latitude": -6.175392, "longitude": 106.827153}
+			for i := 0; i+1 < len(more); i += 2 {
+				m[more[i].(string)] = more[i+1]
+			}
+			return m
+		}
+		x := must(t, call(t, "POST", mlnBase, body("workLocationCode", strings.ToLower(at), "latitude", -6.17539249871, "longitude", "106.8271528")), 201)
+		if !genCodeOf("MLN").MatchString(x.str("code")) || x.Obj["radius"] != 100.0 || x.Obj["latitude"] != -6.175392 || x.Obj["longitude"] != 106.827153 || x.str("workLocationCode") != at {
+			t.Fatalf("stored: %s", x.Raw)
+		}
+		refuse(t, mlnBase, []bad{
+			{body("workLocationCode", nil), "workLocationCode", "wajib diisi"},
+			{body("workLocationCode", "NOPE"), "workLocationCode", "tidak ditemukan"},
+			{body("latitude", nil), "latitude", "wajib diisi"},
+			{body("latitude", 106.8, "longitude", -6.1), "latitude", "antara -90 dan 90"},
+			{body("longitude", 181), "longitude", "antara -180 dan 180"},
+			{body("longitude", "timur"), "longitude", "harus berupa angka"},
+			{body("latitude", 0, "longitude", 0), "latitude", "tengah laut"},
+			{body("radius", 19), "radius", ""},
+			{body("radius", 5001), "radius", "paling besar 5000"},
+			{body("name", x.str("name")), "name", "sudah ada"},
+		})
+		must(t, call(t, "POST", mlnBase, body("radius", 20)), 201)
+		off := must(t, call(t, "POST", mlnBase, body("isActive", false, "active", false)), 201).str("code")
+		read := func(path string) map[string]map[string]any {
+			out := map[string]map[string]any{}
+			for _, y := range must(t, call(t, "GET", path, nil), 200).List {
+				out[y["code"].(string)] = y
+			}
+			return out
+		}
+		l := read("/pm/attendance-locations")
+		if y := l[x.str("code")]; y == nil || y["latitude"] != -6.175392 || y["radius"] != 100.0 || y["workLocationCode"] != at || y["workLocationName"] == "" || y["inUse"] != true {
+			t.Errorf("read: %v", y)
+		}
+		if l[off] != nil || read("/pm/attendance-locations?all=true")[off]["inUse"] != false {
+			t.Errorf("out of use: %v", l[off])
+		}
+		if d := call(t, "DELETE", wlBase+"/"+at, nil); d.Status != 409 || !strings.Contains(string(d.Raw), "lokasi absen") {
+			t.Errorf("delete the Lokasi Kerja: %d %s", d.Status, d.Raw)
+		}
+	})
+
+	t.Run("AB13 Excel: Lokasi Absen with coordinates as a map gives them", func(t *testing.T) {
+		at := place(t)
+		head := []any{"Kode", "Nama Lokasi Absen", "Lokasi Kerja", "Lintang", "Bujur", "Radius (meter)"}
+		y := upload(t, mlnBase, true, head, []any{"", uniq("Impor "), at, "-6.1753924", 106.8271528, ""}, []any{"", uniq("Impor "), at, -2.5330123456, 140.7181, 250})
+		if y.Obj["added"] != 2.0 {
+			t.Fatalf("added: %s", trunc(y.Raw))
+		}
+		if g := must(t, call(t, "GET", mlnBase+"/"+rowCode(y, 1), nil), 200); g.Obj["latitude"] != -2.533012 || g.Obj["radius"] != 250.0 {
+			t.Errorf("stored: %s", g.Raw)
+		}
+		y = upload(t, mlnBase, false, head, []any{"", uniq("Salah "), "Tidak Ada", "enam", 106.8, 10})
+		if p := rowProblems(y, 0); y.Obj["failed"] != 1.0 || !strings.Contains(p, "Lokasi Kerja: ") || !strings.Contains(p, "Lintang: ") {
+			t.Errorf("problems: %s", p)
+		}
+		must(t, call(t, "GET", mlnBase+"/template.xlsx", nil), 200)
 	})
 }

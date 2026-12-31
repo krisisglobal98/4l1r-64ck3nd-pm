@@ -59,7 +59,10 @@ migration 000058) says how overtime counts: the multipliers for a workday, a day
 official holiday on the shortest workday; rounding; the daily and weekly hours warned about; from how many hours food and
 drink are due; and the grades and jabatan not owed overtime pay, which needs the company regulation that says so. Seeded with
 PP 35/2021. The rule of a date is the active one in force then with the latest start; the attendance service reads them at
-`GET /pm/overtime-rules`, with the exempt grades worked out into jabatan.
+`GET /pm/overtime-rules`, with the exempt grades worked out into jabatan. Lokasi Absen (`/pm/masters/attendance-locations`,
+MLN###, migration 000059) is where attendance may be recorded with a phone: a point, a radius of 20 to 5000 m (100 unless
+said otherwise) and the Lokasi Kerja it belongs to, which may have several. The attendance service reads them at
+`GET /pm/attendance-locations`; who may use a phone is decided there.
 For e-Arsip (records in their own service later): Jadwal Retensi (`/pm/masters/retention-schedules`: years active and
 inactive, final action destroy|permanent|review, counted from the document date, its year end or an event the source
 module reports, legal basis), Tingkat Kerahasiaan (`/pm/masters/security-levels`: rank, download, print, watermark;

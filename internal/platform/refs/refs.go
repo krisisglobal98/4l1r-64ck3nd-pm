@@ -125,6 +125,7 @@ var usage = map[string][]user{
 	},
 	"work_location": {
 		{"karyawan", `SELECT count(*) FROM pm.employee WHERE work_location_id = $1 AND NOT is_deleted`},
+		{"lokasi absen", `SELECT count(*) FROM pm.attendance_location a, pm.work_location w WHERE w.id = $1 AND NOT a.is_deleted AND lower(a.work_location_code) = lower(w.code)`},
 		{"tim layanan karyawan", `SELECT count(*) FROM pm.employee_service_team t, pm.work_location w WHERE w.id = $1 AND NOT t.is_deleted
 			AND EXISTS (SELECT 1 FROM unnest(t.work_location_codes) c WHERE lower(c) = lower(w.code))`},
 		{"jenis layanan karyawan", `SELECT count(*) FROM pm.employee_service_type t, pm.work_location w WHERE w.id = $1 AND NOT t.is_deleted

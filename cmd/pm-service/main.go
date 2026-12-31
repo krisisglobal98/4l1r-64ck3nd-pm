@@ -167,6 +167,7 @@ func run() error {
 	master.Routes(mux, "/pm/masters/attendance-codes", attendance.NewCodes(db))
 	master.Routes(mux, "/pm/masters/leave-types", attendance.NewLeaves(db))
 	master.Routes(mux, "/pm/masters/overtime-rules", attendance.NewOvertimes(db))
+	master.Routes(mux, "/pm/masters/attendance-locations", attendance.NewLocations(db))
 	attendance.ReadRoutes(mux, db)
 	master.Routes(mux, "/pm/masters/education-levels", educationlevel.New(db))
 	master.Routes(mux, "/pm/masters/work-shifts", workshift.New(db))

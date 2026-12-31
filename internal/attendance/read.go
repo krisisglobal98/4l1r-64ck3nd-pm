@@ -66,6 +66,7 @@ type LeaveView struct {
 //	GET /pm/leave-types        in order: [{code, name, inUse, description, …the rules of the type}]
 //	GET /pm/overtime-rules     the latest start first: [{code, name, inUse, active, validFrom, validTo, …the rule}]; the rule of
 //	                           a date is the first active one in force on it
+//	GET /pm/attendance-locations  by name: [{code, name, inUse, workLocationCode, workLocationName, latitude, longitude, radius}]
 func ReadRoutes(mux *http.ServeMux, db *database.DB) {
 	route(mux, db, "GET /pm/work-shifts", `SELECT x.code, x.name, `+live+`, to_char(x.start_time, 'HH24:MI'), to_char(x.end_time, 'HH24:MI'), to_char(x.break_start, 'HH24:MI'),
 		x.break_minutes, x.late_tolerance, x.early_tolerance, x.window_before, x.window_after FROM pm.work_shift x`, `x.start_time, x.code`,
@@ -93,6 +94,7 @@ func ReadRoutes(mux *http.ServeMux, db *database.DB) {
 			return v, rows.Scan(append([]any{&v.Code, &v.Name, &v.InUse, &v.Description}, v.targets()...)...)
 		})
 	overtimeRead(mux, db)
+	locationRead(mux, db)
 }
 
 func route[T any](mux *http.ServeMux, db *database.DB, pattern, sql, order string, scan func(pgx.Rows) (T, error)) {
